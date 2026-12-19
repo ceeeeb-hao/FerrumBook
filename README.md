@@ -88,6 +88,19 @@ six. Now the buyer's original command arrives again.
 The session returns the historical receipt without reopening either order.
 [Run the retry example and see the rules](docs/session.md).
 
+## How is the matching logic checked?
+
+Hold the policy fixed and replay the same inputs through a second
+implementation that scans a single list of orders. Each policy is checked
+against 13,550 bounded short histories, six seeded histories and hand-worked
+cases. The comparison reports the first mismatch with a replayable CSV prefix.
+
+```sh
+cargo test --offline --locked --test verification
+```
+
+[See the coverage and three deliberate faults](docs/verification.md).
+
 ## Development
 
 The library and CLI use the Rust standard library only. From a checkout,
