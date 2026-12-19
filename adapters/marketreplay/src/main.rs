@@ -1,6 +1,8 @@
 #![forbid(unsafe_code)]
 
 mod input;
+#[cfg(test)]
+mod tests;
 mod view;
 
 use ferrumbook_core::Session;
