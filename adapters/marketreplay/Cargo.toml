@@ -1,0 +1,11 @@
+[package]
+name = "ferrumbook-marketreplay"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "MarketReplay protocol 1 peer for FerrumBook"
+
+[dependencies]
+ferrumbook-core = { path = "../.." }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

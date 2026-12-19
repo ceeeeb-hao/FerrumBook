@@ -105,6 +105,22 @@ impl OrderBook {
         .map(|(&price, _)| price)
     }
 
+    /// Occupied prices in ascending order. Reverse this iterator for best bid first.
+    pub fn prices(&self, side: Side) -> impl DoubleEndedIterator<Item = i64> + '_ {
+        let levels = match side {
+            Side::Buy => &self.bids,
+            Side::Sell => &self.asks,
+        };
+        levels.keys().copied()
+    }
+
+    /// Snapshot the lookup index independently of queue traversal.
+    pub fn active_ids(&self) -> Vec<u64> {
+        let mut ids: Vec<_> = self.active.keys().copied().collect();
+        ids.sort_unstable();
+        ids
+    }
+
     /// Borrow a level from oldest to newest. A missing level yields no orders.
     pub fn queue(&self, side: Side, price: i64) -> impl Iterator<Item = &RestingOrder> {
         let levels = match side {
