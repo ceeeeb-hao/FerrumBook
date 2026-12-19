@@ -1,0 +1,196 @@
+//! Deterministic limit matching for one instrument, in caller submission order.
+//!
+//! Prices are integer ticks and quantities are integer lots. A resting order
+//! keeps its queue position on a partial fill. There is no wall clock.
+//!
+//! This layer tracks active orders only. Callers must supply fresh IDs for
+//! new orders and must not resend commands as a way of retrying them.
+
+#![forbid(unsafe_code)]
+
+use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::fmt;
+
+/// Direction of a limit order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Side {
+    Buy,
+    Sell,
+}
+
+/// A visible order at a single price level, in FIFO order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RestingOrder {
+    pub id: u64,
+    pub remaining: i64,
+}
+
+/// One execution at the resting order's price.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Trade {
+    pub maker: u64,
+    pub taker: u64,
+    pub price: i64,
+    pub quantity: i64,
+}
+
+/// Trades in execution order and the incoming quantity left on the book.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Execution {
+    pub trades: Vec<Trade>,
+    pub remaining: i64,
+}
+
+/// A rejected operation leaves both sides of the book unchanged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BookError {
+    InvalidPrice,
+    InvalidQuantity,
+    DuplicateActiveId,
+    NotActive,
+}
+
+impl fmt::Display for BookError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::InvalidPrice => "limit price must be positive",
+            Self::InvalidQuantity => "quantity must be positive",
+            Self::DuplicateActiveId => "order ID is already active",
+            Self::NotActive => "order ID is not active",
+        })
+    }
+}
+
+impl std::error::Error for BookError {}
+
+type Levels = BTreeMap<i64, VecDeque<RestingOrder>>;
+
+/// A single-writer book. Only nonempty levels and active IDs are retained.
+#[derive(Debug, Default)]
+pub struct OrderBook {
+    bids: Levels,
+    asks: Levels,
+    // This index is for lookup only. Iteration over it must never decide priority.
+    active: HashMap<u64, (Side, i64)>,
+}
+
+impl OrderBook {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Best resting bid (Buy) or ask (Sell).
+    pub fn best_price(&self, side: Side) -> Option<i64> {
+        match side {
+            Side::Buy => self.bids.last_key_value(),
+            Side::Sell => self.asks.first_key_value(),
+        }
+        .map(|(&price, _)| price)
+    }
+
+    /// Borrow a level from oldest to newest. A missing level yields no orders.
+    pub fn queue(&self, side: Side, price: i64) -> impl Iterator<Item = &RestingOrder> {
+        let levels = match side {
+            Side::Buy => &self.bids,
+            Side::Sell => &self.asks,
+        };
+        levels.get(&price).into_iter().flatten()
+    }
+
+    /// Match eligible makers first, then rest any remainder at the limit.
+    ///
+    /// # Errors
+    /// Rejects a nonpositive price or quantity, or an already active ID.
+    pub fn submit(
+        &mut self,
+        id: u64,
+        side: Side,
+        limit: i64,
+        quantity: i64,
+    ) -> Result<Execution, BookError> {
+        if limit <= 0 {
+            return Err(BookError::InvalidPrice);
+        }
+        if quantity <= 0 {
+            return Err(BookError::InvalidQuantity);
+        }
+        // Check before crossing. Even a fully marketable duplicate must not trade.
+        if self.active.contains_key(&id) {
+            return Err(BookError::DuplicateActiveId);
+        }
+
+        let mut remaining = quantity;
+        let mut trades = Vec::new();
+        while remaining > 0 {
+            let best = match side {
+                Side::Buy => self.asks.first_entry().filter(|e| *e.key() <= limit),
+                Side::Sell => self.bids.last_entry().filter(|e| *e.key() >= limit),
+            };
+            let Some(mut level) = best else { break };
+            let price = *level.key();
+            let queue = level.get_mut();
+
+            // Drain this price before looking up another. A partially filled
+            // maker stays at the front, even when its ID sorts after its peers.
+            while remaining > 0 {
+                let Some(maker) = queue.front_mut() else {
+                    break;
+                };
+                let filled = remaining.min(maker.remaining);
+                trades.push(Trade {
+                    maker: maker.id,
+                    taker: id,
+                    price,
+                    quantity: filled,
+                });
+                remaining -= filled;
+                maker.remaining -= filled;
+                if maker.remaining == 0 {
+                    self.active.remove(&maker.id);
+                    queue.pop_front();
+                }
+            }
+            if queue.is_empty() {
+                level.remove();
+            }
+        }
+
+        if remaining > 0 {
+            self.levels_mut(side)
+                .entry(limit)
+                .or_default()
+                .push_back(RestingOrder { id, remaining });
+            self.active.insert(id, (side, limit));
+        }
+        Ok(Execution { trades, remaining })
+    }
+
+    /// Remove the entire remainder, preserving the relative order of peers.
+    /// Locating the order within its level takes linear time in level depth.
+    ///
+    /// # Errors
+    /// Returns [`BookError::NotActive`] if there is no such resting order.
+    pub fn cancel(&mut self, id: u64) -> Result<i64, BookError> {
+        let &(side, price) = self.active.get(&id).ok_or(BookError::NotActive)?;
+        let levels = self.levels_mut(side);
+        let queue = levels.get_mut(&price).expect("active ID has a price level");
+        let index = queue
+            .iter()
+            .position(|order| order.id == id)
+            .expect("active ID has a resting order");
+        // A swap removal would silently change FIFO priority.
+        let order = queue.remove(index).expect("index found in this queue");
+        if queue.is_empty() {
+            levels.remove(&price);
+        }
+        self.active.remove(&id);
+        Ok(order.remaining)
+    }
+
+    fn levels_mut(&mut self, side: Side) -> &mut Levels {
+        match side {
+            Side::Buy => &mut self.bids,
+            Side::Sell => &mut self.asks,
+        }
+    }
+}

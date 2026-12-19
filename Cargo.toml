@@ -1,0 +1,7 @@
+[package]
+name = "ferrumbook-core"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "A deterministic, single-instrument limit order book with inspectable FIFO queues"
+repository = "https://github.com/ceeeeb-hao/FerrumBook"
