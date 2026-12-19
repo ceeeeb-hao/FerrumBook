@@ -1,0 +1,15 @@
+{"type":"header","format":"1","rules":"0.2.0","session":"late-retries","instrument":"TEST","price_unit":"tick","quantity_unit":"lot"}
+{"type":"new","seq":"1","time_us":"0","command_id":"1","order_id":"40","side":"sell","price":"100","quantity":"0"}
+{"type":"new","seq":"2","time_us":"0","command_id":"2","order_id":"40","side":"sell","price":"100","quantity":"10"}
+{"type":"new","seq":"3","time_us":"0","command_id":"3","order_id":"40","side":"buy","price":"100","quantity":"10"}
+{"type":"new","seq":"4","time_us":"1","command_id":"4","order_id":"30","side":"buy","price":"101","quantity":"4"}
+{"type":"cancel","seq":"5","time_us":"1","command_id":"5","order_id":"40"}
+{"type":"cancel","seq":"6","time_us":"2","command_id":"6","order_id":"30"}
+{"type":"cancel","seq":"7","time_us":"2","command_id":"7","order_id":"40"}
+{"type":"cancel","seq":"8","time_us":"3","command_id":"8","order_id":"18446744073709551615"}
+{"type":"cancel","seq":"9","time_us":"3","command_id":"4","order_id":"30"}
+{"type":"new","seq":"10","time_us":"4","command_id":"4","order_id":"30","side":"buy","price":"101","quantity":"4"}
+{"type":"cancel","seq":"11","time_us":"4","command_id":"5","order_id":"40"}
+{"type":"new","seq":"12","time_us":"4","command_id":"1","order_id":"40","side":"sell","price":"100","quantity":"0"}
+{"type":"new","seq":"13","time_us":"5","command_id":"9","order_id":"18446744073709551615","side":"buy","price":"9223372036854775807","quantity":"1"}
+{"type":"cancel","seq":"14","time_us":"18446744073709551615","command_id":"8","order_id":"18446744073709551615"}

@@ -106,6 +106,25 @@ def main():
     shutil.copyfile(examples / fifo.name, fifo)
     for mode in ("trades", "full", "aggregate"):
         compare("fifo-" + mode, peer, fifo, mode)
+    session = out / "session.jsonl"
+    shutil.copyfile(HERE / "cases/session.jsonl", session)
+    for mode in ("trades", "full", "aggregate"):
+        compare("session-" + mode, peer, session, mode)
+    stream = run("receipts", mr, "replay", "--adapter", peer, "--input", session)
+    receipts = [row for row in map(json.loads, stream.splitlines()) if row["type"] == "receipt"]
+    assert [r["outcome"] for r in receipts] == [
+        "invalid_order", "accepted", "duplicate_order", "accepted", "accepted",
+        "already_filled", "already_cancelled", "unknown_order", "command_conflict",
+        "accepted", "accepted", "invalid_order", "accepted", "unknown_order"]
+    assert [r["seq"] for r in receipts if r["replayed"]] == ["10", "11", "12", "14"]
+    assert receipts[9]["trades"] == receipts[3]["trades"] and receipts[9]["new_trade_count"] == "0"
+    assert receipts[10]["cancelled"] == "6" and receipts[10]["newly_cancelled"] == "0"
+    unsupported = out / "amend.jsonl"
+    unsupported.write_bytes(fifo.read_bytes().splitlines(keepends=True)[0] +
+                            b'{"type":"amend_remaining","seq":"1","time_us":"1",'
+                            b'"command_id":"1","order_id":"40","remaining":"1"}\n')
+    run("unsupported", mr, "compare", "--adapter", peer, "--input", unsupported, rc=2)
+
     for scenario in ("fifo", "sweep", "cancel", "retry"):
         path = out / (scenario + "-generated.jsonl")
         run("generate-" + scenario, mr, "generate", "--scenario", scenario,
@@ -124,7 +143,7 @@ def main():
             name = profile + "-" + mode
             summary = json.loads(run(name, mr, "fuzz", "--profile", profile, "--seed", 42,
                                      "--scenarios", 32, "--max-events", 64, "--mode", mode,
-                                     "--adapter", peer, "--batch-size", 1, "--shrink", "--dir", out / name))
+                                     "--adapter", peer, "--shrink", "--dir", out / name))
             assert summary["status"] == "match" and len(summary["cases"]) == 32
             current = []
             for case in summary["cases"]:
