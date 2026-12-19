@@ -1,0 +1,7 @@
+seq,command_id,operation,order_id,side,price,quantity,remaining
+1,1,new,40,sell,100,10,
+2,2,new,30,sell,100,8,
+3,3,new,20,buy,100,4,
+4,4,amend_remaining,40,,,,4
+5,4,amend_remaining,40,,,,4
+6,6,new,50,buy,100,1,
