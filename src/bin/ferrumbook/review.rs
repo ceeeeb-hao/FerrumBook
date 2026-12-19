@@ -1,6 +1,6 @@
 use crate::scenario::Input;
 use ferrumbook_core::{AmendDecision, AmendPolicy, Command, Receipt, Session, Side, Trade};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const POLICIES: [AmendPolicy; 2] = [AmendPolicy::ReduceKeeps, AmendPolicy::ChangeRequeues];
 
@@ -40,14 +40,12 @@ pub struct Frame {
     pub input: Input,
     pub a: View,
     pub b: View,
+    pub affected: BTreeSet<u64>,
 }
 
 impl Frame {
     pub fn touches(&self, id: u64) -> bool {
-        self.input.order() == id
-            || [&self.a, &self.b]
-                .iter()
-                .any(|v| v.receipt.new_trades().iter().any(|t| t.maker == id))
+        self.affected.contains(&id)
     }
 
     fn different_queue(&self) -> bool {
@@ -117,11 +115,38 @@ pub struct Review {
 impl Review {
     pub fn run(inputs: &[Input]) -> Self {
         let [a, b] = POLICIES.map(|p| trace(inputs, p));
+        // A passive order can move forward without trading or submitting a
+        // command. Include changes to its same-level rank in its timeline.
+        let mut ranks = [BTreeMap::new(), BTreeMap::new()];
         let frames: Vec<_> = inputs
             .iter()
             .zip(a)
             .zip(b)
-            .map(|((&input, a), b)| Frame { input, a, b })
+            .map(|((&input, a), b)| {
+                let mut affected = BTreeSet::from([input.order()]);
+                for (previous, view) in ranks.iter_mut().zip([&a, &b]) {
+                    affected.extend(view.receipt.new_trades().iter().map(|t| t.maker));
+                    let mut level = None;
+                    let mut rank = 0;
+                    for slot in &view.queue {
+                        let key = Some((slot.side, slot.price));
+                        if level != key {
+                            rank = 0;
+                            level = key;
+                        }
+                        if previous.insert(slot.id, rank) != Some(rank) {
+                            affected.insert(slot.id);
+                        }
+                        rank += 1;
+                    }
+                }
+                Frame {
+                    input,
+                    a,
+                    b,
+                    affected,
+                }
+            })
             .collect();
         let first = |predicate: fn(&Frame) -> bool| {
             frames.iter().find(|f| predicate(f)).map(|f| f.input.seq)

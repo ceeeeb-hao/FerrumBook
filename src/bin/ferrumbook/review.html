@@ -1,165 +1,703 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
-<title>FerrumBook • Queue review</title>
-<style>
-*{box-sizing:border-box}
-:root{--ink:#182e48;--blue:#304bb5;--mint:#006e63;--line:#d6dfe8;--sub:#52657b}
-body{margin:0;background:#eff3f7;color:var(--ink);font:15px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
-main,header{max-width:1216px;margin:auto;padding:0 32px}
-header,.row,nav,.key{display:flex;align-items:center;gap:12px}
-header{height:72px;border-bottom:1px solid var(--line);color:var(--sub)}
-header strong{font-size:22px;letter-spacing:-.8px;color:var(--ink)}
-header svg{width:32px;height:32px}
-button,select{font:inherit;color:inherit;background:white;cursor:pointer;border:1px solid #b7c4d3;border-radius:7px;padding:6px 12px}
-button:hover,select:hover{border-color:var(--blue);color:var(--blue)}
-button:focus-visible,select:focus-visible{outline:3px solid #ca741d;outline-offset:2px}
-button:disabled{opacity:.45;cursor:default}
-#lang{margin-left:auto;font-size:14px}
-h1,h2,h3,p{margin:0}
-h1{font-size:clamp(26px,3vw,39px);letter-spacing:-.035em;line-height:1.2}
-h2{font-size:20px;letter-spacing:-.02em}
-h3{font-size:16px}
-#intro{padding:27px 0 22px}
-#intro p{margin-top:9px;font-size:16px;color:var(--sub)}
-.layout{display:grid;grid-template-columns:300px minmax(0,1fr);background:white;border:1px solid var(--line);border-radius:14px;overflow:hidden}
-aside{border-right:1px solid var(--line);background:#fafbfd;min-width:0}
-aside h2{padding:20px 18px 10px}
-#order{margin:0 16px 14px;width:calc(100% - 32px)}
-nav{flex-direction:column;gap:0;max-height:440px;overflow:auto;align-items:stretch}
-nav button{display:flex;text-align:left;gap:12px;align-items:center;background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 15px}
-nav button span{min-width:0;overflow-wrap:anywhere}
-nav button b{display:grid;place-items:center;flex:none;background:#e7edf3;border-radius:7px;width:34px;height:34px;font:600 15px Consolas,monospace}
-nav button[aria-current=true]{box-shadow:inset 4px 0 var(--blue);background:#e6edff;color:#1d348d}
-nav button[aria-current=true] b{background:var(--blue);color:white}
-small{display:block;color:var(--sub);font-size:13px}
-#compare{padding:20px 25px;min-width:0;overflow-wrap:anywhere}
-.row{justify-content:space-between;flex-wrap:wrap}
-#step{display:flex;gap:6px}
-#step button{font-size:18px;padding:3px 12px}
-.rule{margin-top:20px}
-.rule strong{display:inline-block;padding:1px 7px;border-radius:5px;background:#e7edf5;margin-right:6px}
-.effect{color:var(--sub);font-size:14px}
-.track{display:flex;gap:4px;overflow:auto;margin:9px 0 5px;padding:3px 2px}
-.slot{padding:10px 13px;border:0;color:white;border-radius:7px;flex:var(--lots) 0 134px;text-align:left;overflow-wrap:anywhere;min-width:134px}
-.slot:hover{color:white;box-shadow:inset 0 0 0 3px #162634}
-.slot b{font-size:20px;letter-spacing:-.02em}
-.slot span{display:block;font-size:14px}
-.slot[data-focus=true]{outline:2px solid #14233c;outline-offset:1px}
-.empty{padding:16px 0;color:var(--sub)}
-details{margin-top:13px;color:var(--sub);font-size:14px}
-summary{cursor:pointer;font-weight:600}
-details p{padding-top:6px}
-#inspect{margin-top:16px;border-top:1px solid var(--line);padding-top:13px}
-#probe{margin:16px 0 0;border:1px solid #b9d8d2;border-radius:12px;background:#e3f3f0;padding:18px 23px;overflow-wrap:anywhere}
-#probe h2{color:#00594f}
-#probe p{margin:6px 0}
-#probe .row{justify-content:flex-start;gap:8px 28px;font-weight:600}
-footer{color:var(--sub);font-size:13px;padding:16px 0 30px}
-@media(max-width:850px){main,header{padding:0 14px}.layout{display:block}aside{border:0;border-bottom:1px solid var(--line)}aside h2{display:none}#order{margin:12px 14px;width:calc(100% - 28px)}nav{flex-direction:row}nav button{flex:0 0 188px;padding:8px;font-size:14px}#compare{padding:14px}header{height:58px}header span{display:none}#intro{padding:18px 0}.slot{min-width:112px;flex-basis:112px}.rule{margin-top:14px}.rule .row{gap:3px}#probe{padding:14px}}
-</style>
-<header><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#304bb5" d="M1 2h30v7H1zm0 11h19v7H1zm0 11h9v7H1z"/><path fill="#007663" d="M24 13h7v7h-7zM14 24h17v7H14z"/></svg><strong>FerrumBook</strong><span id="subtitle"></span><button id="lang"></button></header>
-<main>
-<section id="intro"></section>
-<div class="layout">
-<aside><h2 id="log"></h2><select id="order" aria-label="Filter by order"></select><nav id="tape"></nav></aside>
-<section id="compare">
-<div class="row"><h2 id="title"></h2><div id="step"><button id="prev" aria-label="Previous">←</button><button id="next" aria-label="Next">→</button></div></div>
-<div id="lanes" aria-live="polite"></div>
-<div id="inspect"></div>
-</section></div>
-<section id="probe"></section>
-<footer id="footer"></footer>
-</main>
-<script type="application/json" id="data">__REPORT__</script>
-<script>
-'use strict';
-const el=id=>document.getElementById(id), d=JSON.parse(el('data').textContent), frames=d.frames, p=d.probe;
-const orders=[...new Set(frames.map(f=>f.order))];
-const colors=['#304bb5','#006e63','#8b461e','#723988','#38576b','#8d3658'];
-let zh=navigator.language.startsWith('zh'), focusId=d.focus||'', selected=d.firstQueue||d.firstState||1;
-const t=(en,cn)=>zh?cn:en;
-const keys=['a','b'];
-const qty=n=>t(n+' lot'+(n=='1'?'':'s'),n+' 手');
-const fills=ts=>ts.map(x=>'#'+x.maker+' × '+x.lots+' @ '+x.price).join(' → ');
-const queue=q=>q.map(x=>'#'+x.id+'('+x.lots+')@'+x.priority).join(' → ')||t('empty','空');
-const action=f=>zh?f.action.replace('Amend','改单').replace(' remaining',' 手').replace(' to ',' 余量 ').replace('Cancel','撤单').replace('Buy','买入').replace('Sell','卖出'):f.action;
-function effect(v){
- if(v.retry)return t('Retry of input ','重发第 ')+v.source+t(' · no new effects',' 条，未重复执行')+(v.outcome==='Accepted'?'':' · '+v.outcome);
- if(v.outcome!=='Accepted')return v.outcome;
- if(v.amendment){
-  const a=v.amendment;
-  return a.before+' → '+qty(a.after)+' · '+({Unchanged:t('No change','未变动'),ReductionKept:t('Kept priority','保留队位'),ReductionRequeued:t('Reduced, moved to tail','减量排尾'),IncreaseRequeued:t('Increased, moved to tail','增量排尾')})[a.decision];
- }
- return fills(v.newTrades)||(v.newCancelled!=='0'?t('Cancelled ','撤销 ')+qty(v.newCancelled):t('Posted','新单入队'));
-}
-function touched(f){
- return !focusId||f.order===focusId||keys.some(k=>f[k].newTrades.some(x=>x.maker===focusId));
-}
-function lane(f,k){
- const v=f[k],a=k==='a',label=a?t('Keep on reduction','减量保位'):t('Requeue on change','改量排尾');
- const levels=new Map();
- for(const s of v.queue){
-  const name=(s.side==='Sell'?t('Ask','卖'):t('Bid','买'))+' '+s.price;
-  if(!levels.has(name))levels.set(name,[]);
-  levels.get(name).push(s);
- }
- let html='<div class="rule"><div class="row"><h3><strong>'+k.toUpperCase()+'</strong>'+label+'</h3><span class="effect">'+effect(v)+'</span></div>';
- for(const [name,q] of levels){
-  const total=q.reduce((n,s)=>n+BigInt(s.lots),0n);
-  html+='<div class="track">'+q.map(s=>'<button data-order="'+s.id+'" data-focus="'+(focusId===s.id)+'" class="slot" style="background:'+colors[orders.indexOf(s.id)%colors.length]+';--lots:'+Number(s.lots)/Number(total)+'"><b>#'+s.id+'</b>　'+qty(s.lots)+'<span>'+t('Priority ','优先序号 ')+s.priority+' · c'+s.command+'</span></button>').join('')+'</div>';
-  html+='<small>'+name+'　'+qty(total)+t(' total · front to back',' 合计，左侧为队首')+'</small>';
- }
- if(!levels.size)html+='<div class="empty">'+t('Empty book','订单簿为空')+'</div>';
- return html+'</div>';
-}
-function selectOrder(id){
- focusId=id;
- if(!touched(frames[selected-1]))selected=frames.find(touched).seq;
- render();
-}
-function show(n){selected=n;render()}
-function render(){
- const visible=frames.filter(touched);
- if(!visible.some(f=>f.seq===selected))selected=visible[0].seq;
- const f=frames[selected-1],i=visible.indexOf(f),prev=frames[selected-2];
- document.documentElement.lang=zh?'zh-CN':'en';
- el('lang').textContent=zh?'English':'中文';
- el('subtitle').textContent=t('Queue review','队位复盘');
- const headline=d.verdict==='investigate'?t('Review the first divergence','首处分歧需要进一步核查'):
- d.firstTrade?t('Which maker gets the fill?','下一手成交给谁？'):
- d.firstQueue?t('The queues have diverged','两条队列已经分叉'):
- d.firstState?t('Priority changed, the queue did not','优先序号不同，排队顺序仍相同'):t('No difference in the observed history','记录范围内未观察到差异');
- const summary=d.firstQueue?t('Queue order first differs at input ','队列首次分叉于第 ')+d.firstQueue+t('. ',' 条。'):t('Same queue order throughout. ','全程队列顺序一致。');
- el('intro').innerHTML='<h1>'+headline+'</h1><p>'+summary+(d.firstTrade?t('Fills first differ at input ','成交首次分歧于第 ')+d.firstTrade+t('.',' 条。'):t('No recorded fill differs.','原始记录中没有成交分歧。'))+'</p>';
- el('log').textContent=t('Recorded inputs','原始输入');
- el('order').innerHTML='<option value="">'+t('All orders','全部订单')+'</option>'+orders.map(id=>'<option value="'+id+'">'+t('History of #','订单履历 #')+id+'</option>').join('');
- el('order').value=focusId;
- el('tape').innerHTML=visible.map(row=>'<button data-seq="'+row.seq+'" aria-current="'+(row===f)+'"><b>'+row.seq+'</b><span>'+action(row)+'<small>c'+row.command+' · '+(row.a.retry?t('Retry','重试'):row.seq===d.firstQueue?t('First queue split','首次队列分叉'):row.seq===d.firstTrade?t('First fill split','首次成交分歧'):row.a.outcome)+'</small></span></button>').join('');
- const current=el('tape').querySelector('[aria-current=true]');
- el('tape').scrollLeft=current.offsetLeft-el('tape').offsetLeft;
- el('tape').scrollTop=current.offsetTop-el('tape').offsetTop-160;
- el('title').textContent=f.seq+' / '+frames.length+'　'+action(f);
- el('prev').disabled=i===0;el('next').disabled=i===visible.length-1;
- el('prev').onclick=()=>show(visible[i-1].seq);el('next').onclick=()=>show(visible[i+1].seq);
- el('lanes').innerHTML=keys.map(k=>lane(f,k)).join('');
- const id=focusId||f.order;
- el('inspect').innerHTML='<b>'+t('Ahead of #','排在前面的订单 #')+id+'</b>　'+keys.map(k=>{
-  const q=f[k].queue,idx=q.findIndex(x=>x.id===id),s=q[idx];
-  const ahead=s?q.slice(0,idx).filter(x=>x.price===s.price&&x.side===s.side):[];
-  return k.toUpperCase()+'　'+(!s?t('Off book','未挂单'):ahead.length?ahead.map(x=>'#'+x.id).join(' → '):t('First','队首'));
- }).join('　 /　 ')+'<details><summary>'+t('Queues before this input','本条输入前的队列')+'</summary>'+keys.map(k=>'<p>'+k.toUpperCase()+'　'+queue(prev?prev[k].queue:[])+'</p>').join('')+'</details>';
- el('probe').innerHTML='<h2>'+t('Synthetic buy after input ','合成买单 · 第 ')+p.after+t('',' 条之后')+'</h2><p>'+
- (p.price===null?t('No shared best ask. No order submitted.','无共同最优卖价，未提交续单。'):
- (p.verdict==='minimum_witness'?t('Smallest distinguishing buy at this price: ','该价位区分两种结果的最小买量为 ')+qty(p.lots)+' @ '+p.price:
- t('No difference observed within ','在上限内未观察到差异，最多 ')+qty(p.cap)+t('. Larger buys remain untested.','，不能据此判定两种规则等价。')))+
- '</p><div class="row">'+keys.map(k=>p[k].length?'<span>'+k.toUpperCase()+'　'+fills(p[k])+'</span>':'').join('')+'</div><small>'+t('Independent prefix copies. Excluded from recorded fills. Limit ','在独立前缀副本上运行，不计入原始成交。数量上限 ')+p.cap+'</small>';
- el('footer').textContent='FerrumBook '+d.engine+'　ReduceKeeps / ChangeRequeues v'+d.rules+'　'+t('Order-level CSV v1 • Empty initial book','逐单 CSV v1 · 空簿开始');
-}
-el('tape').onclick=e=>{const b=e.target.closest('[data-seq]');if(b){show(+b.dataset.seq);el('tape').querySelector('[aria-current=true]').focus({preventScroll:true})}};
-el('lanes').onclick=e=>{const b=e.target.closest('[data-order]');if(b)selectOrder(b.dataset.order)};
-el('order').onchange=e=>selectOrder(e.target.value);
-el('lang').onclick=()=>{zh=!zh;render()};
-render();
-</script></html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+  />
+  <title>FerrumBook • Queue review</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    :root {
+      --ink: #182e48;
+      --blue: #304bb5;
+      --mint: #006e63;
+      --line: #d6dfe8;
+      --sub: #52657b;
+    }
+    body {
+      margin: 0;
+      background: #eff3f7;
+      color: var(--ink);
+      font:
+        15px/1.5 "Segoe UI",
+        "Microsoft YaHei",
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    main,
+    header {
+      max-width: 1216px;
+      margin: auto;
+      padding: 0 32px;
+    }
+    header,
+    .row,
+    nav,
+    .key {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header {
+      height: 72px;
+      border-bottom: 1px solid var(--line);
+      color: var(--sub);
+    }
+    header strong {
+      font-size: 22px;
+      letter-spacing: -0.8px;
+      color: var(--ink);
+    }
+    header svg {
+      width: 32px;
+      height: 32px;
+    }
+    button,
+    select {
+      font: inherit;
+      color: inherit;
+      background: white;
+      cursor: pointer;
+      border: 1px solid #b7c4d3;
+      border-radius: 7px;
+      padding: 6px 12px;
+    }
+    button:hover,
+    select:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+    button:focus-visible,
+    select:focus-visible {
+      outline: 3px solid #ca741d;
+      outline-offset: 2px;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    #lang {
+      margin-left: auto;
+      font-size: 14px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(26px, 3vw, 39px);
+      letter-spacing: -0.035em;
+      line-height: 1.2;
+    }
+    h2 {
+      font-size: 20px;
+      letter-spacing: -0.02em;
+    }
+    h3 {
+      font-size: 16px;
+    }
+    #intro {
+      padding: 27px 0 22px;
+    }
+    #intro p {
+      margin-top: 9px;
+      font-size: 16px;
+      color: var(--sub);
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr);
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    aside {
+      border-right: 1px solid var(--line);
+      background: #fafbfd;
+      min-width: 0;
+    }
+    aside h2 {
+      padding: 20px 18px 10px;
+    }
+    #order {
+      margin: 0 16px 14px;
+      width: calc(100% - 32px);
+    }
+    nav {
+      flex-direction: column;
+      gap: 0;
+      max-height: 440px;
+      overflow: auto;
+      align-items: stretch;
+    }
+    nav button {
+      display: flex;
+      text-align: left;
+      gap: 12px;
+      align-items: center;
+      background: none;
+      border: 0;
+      border-top: 1px solid var(--line);
+      border-radius: 0;
+      padding: 12px 15px;
+    }
+    nav button span {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    nav button b {
+      display: grid;
+      place-items: center;
+      flex: none;
+      background: #e7edf3;
+      border-radius: 7px;
+      width: 34px;
+      height: 34px;
+      font:
+        600 15px Consolas,
+        monospace;
+    }
+    nav button[aria-current="true"] {
+      box-shadow: inset 4px 0 var(--blue);
+      background: #e6edff;
+      color: #1d348d;
+    }
+    nav button[aria-current="true"] b {
+      background: var(--blue);
+      color: white;
+    }
+    small {
+      display: block;
+      color: var(--sub);
+      font-size: 13px;
+    }
+    #compare {
+      padding: 20px 25px;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    .row {
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+    #step {
+      display: flex;
+      gap: 6px;
+    }
+    #step button {
+      font-size: 18px;
+      padding: 3px 12px;
+    }
+    .rule {
+      margin-top: 20px;
+    }
+    .rule strong {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 5px;
+      background: #e7edf5;
+      margin-right: 6px;
+    }
+    .effect {
+      color: var(--sub);
+      font-size: 14px;
+    }
+    .track {
+      display: flex;
+      gap: 4px;
+      overflow: auto;
+      margin: 9px 0 5px;
+      padding: 3px 2px;
+    }
+    .slot {
+      padding: 10px 13px;
+      border: 0;
+      color: white;
+      border-radius: 7px;
+      flex: var(--lots) 0 0;
+      text-align: left;
+      overflow-wrap: anywhere;
+      min-width: 134px;
+    }
+    .slot:hover {
+      color: white;
+      box-shadow: inset 0 0 0 3px #162634;
+    }
+    .slot b {
+      font-size: 20px;
+      letter-spacing: -0.02em;
+    }
+    .slot span {
+      display: block;
+      font-size: 14px;
+    }
+    .slot[data-focus="true"] {
+      outline: 2px solid #14233c;
+      outline-offset: 1px;
+    }
+    .empty {
+      padding: 16px 0;
+      color: var(--sub);
+    }
+    details {
+      margin-top: 13px;
+      color: var(--sub);
+      font-size: 14px;
+    }
+    summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+    details p {
+      padding-top: 6px;
+    }
+    #inspect {
+      margin-top: 16px;
+      border-top: 1px solid var(--line);
+      padding-top: 13px;
+    }
+    #probe {
+      margin: 16px 0 0;
+      border: 1px solid #b9d8d2;
+      border-radius: 12px;
+      background: #e3f3f0;
+      padding: 18px 23px;
+      overflow-wrap: anywhere;
+    }
+    #probe h2 {
+      color: #00594f;
+    }
+    #probe p {
+      margin: 6px 0;
+    }
+    #probe .row {
+      justify-content: flex-start;
+      gap: 8px 28px;
+      font-weight: 600;
+    }
+    footer {
+      color: var(--sub);
+      font-size: 13px;
+      padding: 16px 0 30px;
+    }
+    @media (max-width: 850px) {
+      main,
+      header {
+        padding: 0 14px;
+      }
+      .layout {
+        display: block;
+      }
+      aside {
+        border: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      aside h2 {
+        display: none;
+      }
+      #order {
+        margin: 12px 14px;
+        width: calc(100% - 28px);
+      }
+      nav {
+        flex-direction: row;
+      }
+      nav button {
+        flex: 0 0 188px;
+        padding: 8px;
+        font-size: 14px;
+      }
+      #compare {
+        padding: 14px;
+      }
+      header {
+        height: 58px;
+      }
+      header span {
+        display: none;
+      }
+      #intro {
+        padding: 18px 0;
+      }
+      .slot {
+        min-width: 112px;
+      }
+      .rule {
+        margin-top: 14px;
+      }
+      .rule .row {
+        gap: 3px;
+      }
+      #probe {
+        padding: 14px;
+      }
+    }
+  </style>
+  <header>
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <path fill="#304bb5" d="M1 2h30v7H1zm0 11h19v7H1zm0 11h9v7H1z" />
+      <path fill="#007663" d="M24 13h7v7h-7zM14 24h17v7H14z" /></svg
+    ><strong>FerrumBook</strong><span id="subtitle"></span><button id="lang"></button>
+  </header>
+  <main>
+    <section id="intro"></section>
+    <div class="layout">
+      <aside>
+        <h2 id="log"></h2>
+        <select id="order" aria-label="Filter by order"></select>
+        <nav id="tape"></nav>
+      </aside>
+      <section id="compare">
+        <div class="row">
+          <h2 id="title"></h2>
+          <div id="step">
+            <button id="prev" aria-label="Previous">←</button
+            ><button id="next" aria-label="Next">→</button>
+          </div>
+        </div>
+        <div id="lanes" aria-live="polite"></div>
+        <div id="inspect"></div>
+      </section>
+    </div>
+    <section id="probe"></section>
+    <footer id="footer"></footer>
+  </main>
+  <script type="application/json" id="data">
+    __REPORT__
+  </script>
+  <script>
+    "use strict";
+    const el = (id) => document.getElementById(id),
+      d = JSON.parse(el("data").textContent),
+      frames = d.frames,
+      p = d.probe;
+    const orders = [...new Set(frames.map((f) => f.order))];
+    const colors = ["#304bb5", "#006e63", "#8b461e", "#723988", "#38576b", "#8d3658"];
+    let zh = navigator.language.startsWith("zh"),
+      focusId = d.focus || "",
+      selected = d.firstQueue || d.firstState || 1;
+    const t = (en, cn) => (zh ? cn : en);
+    const keys = ["a", "b"];
+    const qty = (n) => t(n + " lot" + (n == "1" ? "" : "s"), n + " 手");
+    const fills = (ts) => ts.map((x) => "#" + x.maker + " × " + x.lots + " @ " + x.price).join(" → ");
+    const queue = (q) =>
+      q
+        .map((x) => x.side + " " + x.price + " #" + x.id + "(" + x.lots + ")@" + x.priority)
+        .join(" → ") || t("empty", "空");
+    const action = (f) =>
+      zh
+        ? f.action
+            .replace("Amend", "改单")
+            .replace(" remaining", " 手")
+            .replace(" to ", " 余量 ")
+            .replace("Cancel", "撤单")
+            .replace("Buy", "买入")
+            .replace("Sell", "卖出")
+        : f.action;
+    function effect(v) {
+      if (v.retry)
+        return (
+          t("Retry of input ", "重发第 ") +
+          v.source +
+          t(" · no new effects", " 条，未重复执行") +
+          (v.outcome === "Accepted" ? "" : " · " + v.outcome)
+        );
+      if (v.outcome !== "Accepted") return v.outcome;
+      if (v.amendment) {
+        const a = v.amendment;
+        return (
+          a.before +
+          " → " +
+          qty(a.after) +
+          " · " +
+          {
+            Unchanged: t("No change", "未变动"),
+            ReductionKept: t("Kept priority", "保留队位"),
+            ReductionRequeued: t("Reduced, moved to tail", "减量排尾"),
+            IncreaseRequeued: t("Increased, moved to tail", "增量排尾"),
+          }[a.decision]
+        );
+      }
+      return (
+        fills(v.newTrades) ||
+        (v.newCancelled !== "0"
+          ? t("Cancelled ", "撤销 ") + qty(v.newCancelled)
+          : t("Posted", "新单入队"))
+      );
+    }
+    function touched(f) {
+      return !focusId || f.affected.includes(focusId);
+    }
+    function lane(f, k) {
+      const v = f[k],
+        a = k === "a",
+        label = a ? t("Keep on reduction", "减量保位") : t("Requeue on change", "改量排尾");
+      const levels = new Map();
+      for (const s of v.queue) {
+        const name = (s.side === "Sell" ? t("Ask", "卖") : t("Bid", "买")) + " " + s.price;
+        if (!levels.has(name)) levels.set(name, []);
+        levels.get(name).push(s);
+      }
+      let html =
+        '<div class="rule"><div class="row"><h3><strong>' +
+        k.toUpperCase() +
+        "</strong>" +
+        label +
+        '</h3><span class="effect">' +
+        effect(v) +
+        "</span></div>";
+      for (const [name, q] of levels) {
+        const total = q.reduce((n, s) => n + BigInt(s.lots), 0n);
+        html +=
+          '<div class="track">' +
+          q
+            .map(
+              (s) =>
+                '<button data-order="' +
+                s.id +
+                '" data-focus="' +
+                (focusId === s.id) +
+                '" class="slot" style="background:' +
+                colors[orders.indexOf(s.id) % colors.length] +
+                ";--lots:" +
+                Number(s.lots) / Number(total) +
+                '"><b>#' +
+                s.id +
+                "</b>　" +
+                qty(s.lots) +
+                "<span>" +
+                t("Priority ", "优先序号 ") +
+                s.priority +
+                " · c" +
+                s.command +
+                "</span></button>",
+            )
+            .join("") +
+          "</div>";
+        html +=
+          "<small>" +
+          name +
+          "　" +
+          qty(total) +
+          t(" total · front to back", " 合计，左侧为队首") +
+          "</small>";
+      }
+      if (!levels.size) html += '<div class="empty">' + t("Empty book", "订单簿为空") + "</div>";
+      return html + "</div>";
+    }
+    function selectOrder(id) {
+      focusId = id;
+      if (!touched(frames[selected - 1])) selected = frames.find(touched).seq;
+      render();
+    }
+    function show(n) {
+      selected = n;
+      render();
+    }
+    function centerSelection() {
+      const tape = el("tape"),
+        current = tape.querySelector("[aria-current=true]");
+      tape.scrollLeft =
+        current.offsetLeft - tape.offsetLeft - (tape.clientWidth - current.clientWidth) / 2;
+      tape.scrollTop =
+        current.offsetTop - tape.offsetTop - (tape.clientHeight - current.clientHeight) / 2;
+    }
+    window.addEventListener("resize", centerSelection);
+    function render() {
+      const visible = frames.filter(touched);
+      if (!visible.some((f) => f.seq === selected)) selected = visible[0].seq;
+      const f = frames[selected - 1],
+        i = visible.indexOf(f),
+        prev = frames[selected - 2];
+      document.documentElement.lang = zh ? "zh-CN" : "en";
+      el("lang").textContent = zh ? "English" : "中文";
+      el("subtitle").textContent = t("Queue review", "队位复盘");
+      const first = d.firstTrade && frames[d.firstTrade - 1];
+      const delta = first
+        ? first.a.newTrades.findIndex(
+            (x, i) => JSON.stringify(x) !== JSON.stringify(first.b.newTrades[i]),
+          )
+        : -1;
+      const two =
+        delta >= 0 &&
+        first.b.newTrades[delta] &&
+        first.a.newTrades[delta].maker !== first.b.newTrades[delta].maker;
+      const headline =
+        d.verdict === "investigate"
+          ? t("Review the first divergence", "首处分歧需要进一步核查")
+          : two
+            ? t("A fills #", "A 成交给 #") +
+              first.a.newTrades[delta].maker +
+              t(", B fills #", "，B 成交给 #") +
+              first.b.newTrades[delta].maker
+            : d.firstTrade
+              ? t("Which fill changed?", "哪笔成交发生了变化？")
+              : d.firstQueue
+                ? t("The queues have diverged", "两条队列已经分叉")
+                : d.firstState
+                  ? t("Priority changed, the queue did not", "优先序号不同，排队顺序仍相同")
+                  : t("No difference in the observed history", "记录范围内未观察到差异");
+      const summary =
+        (d.firstState && d.firstState !== d.firstQueue
+          ? t("Priority first changed at input ", "优先序号首次分歧于第 ") +
+            d.firstState +
+            t(". ", " 条。")
+          : "") +
+        (d.firstQueue
+          ? t("Queue order first differs at input ", "队列首次分叉于第 ") +
+            d.firstQueue +
+            t(". ", " 条。")
+          : t("Same queue order throughout. ", "全程队列顺序一致。"));
+      el("intro").innerHTML =
+        "<h1>" +
+        headline +
+        "</h1><p>" +
+        summary +
+        (d.firstTrade
+          ? t("Fills first differ at input ", "成交首次分歧于第 ") + d.firstTrade + t(".", " 条。")
+          : t("No recorded fill differs.", "原始记录中没有成交分歧。")) +
+        "</p>";
+      el("log").textContent = t("Recorded inputs", "原始输入");
+      el("order").innerHTML =
+        '<option value="">' +
+        t("All orders", "全部订单") +
+        "</option>" +
+        orders
+          .map(
+            (id) => '<option value="' + id + '">' + t("History of #", "订单履历 #") + id + "</option>",
+          )
+          .join("");
+      el("order").value = focusId;
+      el("tape").innerHTML = visible
+        .map(
+          (row) =>
+            '<button data-seq="' +
+            row.seq +
+            '" aria-current="' +
+            (row === f) +
+            '"><b>' +
+            row.seq +
+            "</b><span>" +
+            action(row) +
+            "<small>c" +
+            row.command +
+            " · " +
+            (row.a.retry
+              ? t("Retry", "重试")
+              : row.seq === d.firstQueue
+                ? t("First queue split", "首次队列分叉")
+                : row.seq === d.firstTrade
+                  ? t("First fill split", "首次成交分歧")
+                  : row.a.outcome === row.b.outcome
+                    ? row.a.outcome === "Accepted"
+                      ? t("Accepted", "已受理")
+                      : row.a.outcome
+                    : t("Different outcomes", "处理结果不同")) +
+            "</small></span></button>",
+        )
+        .join("");
+      centerSelection();
+      el("title").textContent = f.seq + " / " + frames.length + "　" + action(f);
+      el("prev").disabled = i === 0;
+      el("next").disabled = i === visible.length - 1;
+      el("prev").onclick = () => show(visible[i - 1].seq);
+      el("next").onclick = () => show(visible[i + 1].seq);
+      el("lanes").innerHTML = keys.map((k) => lane(f, k)).join("");
+      const id = focusId || f.order;
+      el("inspect").innerHTML =
+        "<b>" +
+        t("Orders ahead of #", "订单 #") +
+        id +
+        t("", " 前方") +
+        "</b>　" +
+        keys
+          .map((k) => {
+            const q = f[k].queue,
+              idx = q.findIndex((x) => x.id === id),
+              s = q[idx];
+            const ahead = s
+              ? q.slice(0, idx).filter((x) => x.price === s.price && x.side === s.side)
+              : [];
+            return (
+              k.toUpperCase() +
+              "　" +
+              (!s
+                ? t("Off book", "未挂单")
+                : ahead.length
+                  ? ahead.map((x) => "#" + x.id).join(" → ")
+                  : t("None · first", "队首"))
+            );
+          })
+          .join("　 /　 ") +
+        "<details><summary>" +
+        t("Queues before this input", "本条输入前的队列") +
+        "</summary>" +
+        keys
+          .map((k) => "<p>" + k.toUpperCase() + "　" + queue(prev ? prev[k].queue : []) + "</p>")
+          .join("") +
+        "</details>";
+      el("probe").innerHTML =
+        "<h2>" +
+        t("Synthetic buy after input ", "合成买单 · 第 ") +
+        p.after +
+        t("", " 条之后") +
+        "</h2><p>" +
+        (p.price === null
+          ? t("No shared best ask. No order submitted.", "无共同最优卖价，未提交续单。")
+          : p.verdict === "minimum_witness"
+            ? t("Smallest distinguishing buy at this price: ", "该价位区分两种结果的最小买量为 ") +
+              qty(p.lots) +
+              " @ " +
+              p.price
+            : t("No difference observed up to ", "未发现差异，数量上限 ") +
+              qty(p.cap) +
+              t(". Tested ", "。本次试单 ") +
+              qty(p.lots) +
+              " @ " +
+              p.price +
+              t(". This does not establish equivalence.", "，不能据此判定两种规则等价。")) +
+        '</p><div class="row">' +
+        keys
+          .map((k) => (p[k].length ? "<span>" + k.toUpperCase() + "　" + fills(p[k]) + "</span>" : ""))
+          .join("") +
+        "</div><small>" +
+        t(
+          "Independent prefix copies. Excluded from recorded fills. Limit ",
+          "在独立前缀副本上运行，不计入原始成交。数量上限 ",
+        ) +
+        p.cap +
+        "</small>";
+      el("footer").textContent =
+        "FerrumBook " +
+        d.engine +
+        "　ReduceKeeps / ChangeRequeues v" +
+        d.rules +
+        "　" +
+        t("Order-level CSV v1 • Empty initial book", "逐单 CSV v1 · 空簿开始");
+    }
+    el("tape").onclick = (e) => {
+      const b = e.target.closest("[data-seq]");
+      if (b) {
+        show(+b.dataset.seq);
+        el("tape").querySelector("[aria-current=true]").focus({ preventScroll: true });
+      }
+    };
+    el("lanes").onclick = (e) => {
+      const b = e.target.closest("[data-order]");
+      if (b) selectOrder(b.dataset.order);
+    };
+    el("order").onchange = (e) => selectOrder(e.target.value);
+    el("lang").onclick = () => {
+      zh = !zh;
+      render();
+    };
+    render();
+  </script>
+</html>

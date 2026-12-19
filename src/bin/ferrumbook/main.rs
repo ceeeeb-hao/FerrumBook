@@ -1,5 +1,7 @@
 //! Offline, bounded policy review. No report code runs in the library.
 #![forbid(unsafe_code)]
+#[cfg(test)]
+mod checks;
 mod output;
 mod review;
 mod scenario;

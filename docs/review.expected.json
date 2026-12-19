@@ -1,0 +1,5 @@
+[
+  {"file":"priority.csv","cap":100,"queue":4,"trade":6,"lots":"1","verdict":"minimum_witness","a":[["40","1"]],"b":[["30","1"]]},
+  {"file":"deep.csv","cap":100,"queue":4,"trade":null,"lots":"6","verdict":"minimum_witness","a":[["90","5"],["40","1"]],"b":[["90","5"],["30","1"]]},
+  {"file":"deep.csv","cap":5,"queue":4,"trade":null,"lots":"5","verdict":"no_difference_within_bound","a":[["90","5"]],"b":[["90","5"]]}
+]

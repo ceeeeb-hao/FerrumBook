@@ -9,6 +9,27 @@ the FIFO queue at any price.
 Two sellers post at 100. Order 40 arrives first, fills four lots and then
 reduces its remaining quantity from six to four. Does it keep its place?
 
+![The queue splits at input 4. A keeps order 40 first and B moves 30 ahead.](docs/review.png)
+
+## Try the offline review
+
+From a checkout with Rust 1.85 or later, run the following command and
+open `review.html` in a browser. The report is a single file, works offline
+and includes English and Chinese views.
+
+```sh
+cargo run --locked --offline -- --format html --out review.html
+```
+
+Click order **30** to see how another seller's amendment moves it forward.
+Select input **6** to compare the recorded fills. The separate synthetic
+buy tests what would have happened immediately after input **4**.
+Use a new filename for each export.
+
+[Review your own CSV](docs/review.md) · [Compare a deeper queue](docs/deep.csv) · [Session API](docs/session.md)
+
+## Terminal walkthrough
+
 ```sh
 cargo run --quiet --example priority
 ```
@@ -69,6 +90,6 @@ The session returns the historical receipt without reopening either order.
 
 ## Development
 
-This early library uses the Rust standard library only. From a checkout,
+The library and CLI use the Rust standard library only. From a checkout,
 run `cargo test --locked` with a Rust toolchain and a working native linker.
 Session history is in memory. Snapshot recovery is planned.

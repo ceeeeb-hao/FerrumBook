@@ -1,5 +1,5 @@
 use crate::review::{Probe, Review, View};
-use ferrumbook_core::{AmendPolicy, Trade};
+use ferrumbook_core::{AmendPolicy, Command, Trade};
 use std::fmt::Write;
 
 fn seq(n: Option<u64>) -> String {
@@ -156,13 +156,40 @@ fn view(v: &View) -> String {
 }
 
 pub fn json(r: &Review, p: &Probe, order: Option<u64>) -> String {
+    // Sequences are bounded by the scenario size. Keep them numeric in
+    // both the summary and timeline so the viewer can match them directly.
+    let position = |seq: Option<u64>| seq.map_or_else(|| "null".into(), |n| n.to_string());
     let frames = list(&r.frames, |f| {
+        let fields = match f.input.command {
+            Command::New {
+                side,
+                price,
+                quantity,
+                ..
+            } => format!(
+                r#""operation":"new","side":"{}","price":"{price}","quantity":"{quantity}""#,
+                if side == ferrumbook_core::Side::Buy {
+                    "buy"
+                } else {
+                    "sell"
+                }
+            ),
+            Command::AmendRemaining { remaining, .. } => {
+                format!(r#""operation":"amend_remaining","remaining":"{remaining}""#)
+            }
+            Command::Cancel { .. } => r#""operation":"cancel""#.to_string(),
+        };
         format!(
-            r#"{{"seq":{},"command":"{}","order":"{}","action":"{}","a":{},"b":{}}}"#,
+            r#"{{"seq":{},"command":"{}","order":"{}",{fields},"action":"{}","affected":[{}],"a":{},"b":{}}}"#,
             f.input.seq,
             f.input.id,
             f.input.order(),
             f.input.action(),
+            f.affected
+                .iter()
+                .map(|id| format!(r#""{id}""#))
+                .collect::<Vec<_>>()
+                .join(","),
             view(&f.a),
             view(&f.b)
         )
@@ -174,9 +201,9 @@ pub fn json(r: &Review, p: &Probe, order: Option<u64>) -> String {
         AmendPolicy::VERSION,
         number(order),
         r.verdict,
-        number(r.state),
-        number(r.queue),
-        number(r.trade),
+        position(r.state),
+        position(r.queue),
+        position(r.trade),
         frames,
         p.after,
         p.cap,
