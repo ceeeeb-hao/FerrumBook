@@ -1,4 +1,4 @@
-use crate::{OrderBook, Side, Trade};
+use crate::{AmendDecision, AmendPolicy, Amendment, OrderBook, Priority, Side, Trade};
 use std::{collections::HashMap, fmt, sync::Arc};
 
 /// Business identity excludes the delivery sequence and logical time.
@@ -12,6 +12,11 @@ pub enum Command {
     },
     Cancel {
         order_id: u64,
+    },
+    /// Set positive unfilled lots without changing the order ID, side or price.
+    AmendRemaining {
+        order_id: u64,
+        remaining: i64,
     },
 }
 
@@ -29,14 +34,27 @@ pub struct OrderStatus {
     pub order_id: u64,
     pub side: Side,
     pub price: i64,
+    /// Original submitted quantity, unchanged by amendments.
     pub quantity: i64,
-    pub filled: i64,
+    pub created_seq: u64,
+    /// None if the order filled immediately and never rested.
+    pub priority: Option<Priority>,
+    pub increased: i128,
+    pub reduced: i128,
+    pub filled: i128,
     pub cancelled: i64,
 }
 
 impl OrderStatus {
     pub fn remaining(&self) -> i64 {
-        self.quantity - self.filled - self.cancelled
+        // Repeated fills and top-ups may exceed i64 in aggregate. Each
+        // input adds at most i64::MAX lots and there are at most u64::MAX
+        // inputs, so the cumulative quantities fit in i128.
+        let lots = i128::from(self.quantity) + self.increased
+            - self.reduced
+            - self.filled
+            - i128::from(self.cancelled);
+        i64::try_from(lots).expect("remaining lots fit the order book")
     }
 
     pub fn state(&self) -> OrderState {
@@ -57,6 +75,7 @@ impl OrderStatus {
 pub enum Outcome {
     Accepted,
     InvalidOrder,
+    InvalidRemaining,
     DuplicateOrder,
     UnknownOrder,
     AlreadyFilled,
@@ -73,6 +92,9 @@ pub struct CommandResult {
     pub trades: Vec<Trade>,
     pub remaining: i64,
     pub cancelled: i64,
+    /// Only accepted amendments carry a decision. Box it to keep the common
+    /// new-order and cancellation records small.
+    pub amendment: Option<Box<Amendment>>,
 }
 
 impl CommandResult {
@@ -83,6 +105,7 @@ impl CommandResult {
             trades: Vec::new(),
             remaining: 0,
             cancelled: 0,
+            amendment: None,
         }
     }
 }
@@ -98,6 +121,14 @@ pub struct Receipt {
 }
 
 impl Receipt {
+    /// Only a first execution that changed the quantity has a new effect.
+    pub fn new_amendment(&self) -> Option<&Amendment> {
+        self.result
+            .amendment
+            .as_deref()
+            .filter(|change| !self.replayed && change.decision != AmendDecision::Unchanged)
+    }
+
     pub fn new_trades(&self) -> &[Trade] {
         if self.replayed {
             &[]
@@ -136,6 +167,7 @@ impl std::error::Error for InputError {}
 #[doc = include_str!("../docs/session.md")]
 #[derive(Debug, Default)]
 pub struct Session {
+    policy: AmendPolicy,
     book: OrderBook,
     orders: HashMap<u64, OrderStatus>,
     history: HashMap<u64, (Command, Arc<CommandResult>)>,
@@ -144,8 +176,33 @@ pub struct Session {
 }
 
 impl Session {
+    /// Start a session with [`AmendPolicy::ReduceKeeps`].
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub fn with_policy(policy: AmendPolicy) -> Self {
+        Self {
+            policy,
+            ..Self::default()
+        }
+    }
+
+    pub fn policy(&self) -> AmendPolicy {
+        self.policy
+    }
+
+    /// Accepted amendments in input order, including no-ops but excluding
+    /// retries. This on-demand query scans history without a second index.
+    pub fn amendments(&self, order_id: u64) -> Vec<&Amendment> {
+        let mut changes: Vec<_> = self
+            .history
+            .values()
+            .filter_map(|(_, result)| result.amendment.as_deref())
+            .filter(|change| change.order_id == order_id)
+            .collect();
+        changes.sort_unstable_by_key(|change| change.seq);
+        changes
     }
 
     pub fn watermark(&self) -> u64 {
@@ -201,7 +258,7 @@ impl Session {
                 false,
             ),
             None => {
-                let result = Arc::new(self.apply(seq, command));
+                let result = Arc::new(self.apply(seq, command_id, command));
                 self.history
                     .insert(command_id, (command, Arc::clone(&result)));
                 (result, false)
@@ -217,8 +274,12 @@ impl Session {
         })
     }
 
-    fn apply(&mut self, seq: u64, command: Command) -> CommandResult {
+    fn apply(&mut self, seq: u64, command_id: u64, command: Command) -> CommandResult {
         match command {
+            Command::AmendRemaining {
+                order_id,
+                remaining,
+            } => self.amend(seq, command_id, order_id, remaining),
             Command::New {
                 order_id,
                 side,
@@ -243,7 +304,7 @@ impl Session {
                         .get_mut(&trade.maker)
                         .expect("resting maker is tracked");
                     debug_assert!(trade.quantity <= maker.remaining());
-                    maker.filled += trade.quantity;
+                    maker.filled += i128::from(trade.quantity);
                 }
                 self.orders.insert(
                     order_id,
@@ -252,36 +313,88 @@ impl Session {
                         side,
                         price,
                         quantity,
-                        filled: quantity - execution.remaining,
+                        created_seq: seq,
+                        priority: (execution.remaining > 0).then_some(Priority { seq, command_id }),
+                        increased: 0,
+                        reduced: 0,
+                        filled: i128::from(quantity - execution.remaining),
                         cancelled: 0,
                     },
                 );
                 CommandResult {
-                    seq,
-                    outcome: Outcome::Accepted,
                     trades: execution.trades,
                     remaining: execution.remaining,
-                    cancelled: 0,
+                    ..CommandResult::empty(seq, Outcome::Accepted)
                 }
             }
             Command::Cancel { order_id } => {
-                let Some(order) = self.orders.get_mut(&order_id) else {
-                    return CommandResult::empty(seq, Outcome::UnknownOrder);
+                let order = match Self::active_order(&mut self.orders, order_id) {
+                    Ok(order) => order,
+                    Err(reason) => return CommandResult::empty(seq, reason),
                 };
-                match order.state() {
-                    OrderState::Filled => CommandResult::empty(seq, Outcome::AlreadyFilled),
-                    OrderState::Cancelled => CommandResult::empty(seq, Outcome::AlreadyCancelled),
-                    OrderState::Open | OrderState::PartiallyFilled => {
-                        let cancelled = self.book.cancel(order_id).expect("open order is resting");
-                        debug_assert_eq!(cancelled, order.remaining());
-                        order.cancelled = cancelled;
-                        CommandResult {
-                            cancelled,
-                            ..CommandResult::empty(seq, Outcome::Accepted)
-                        }
-                    }
+                let cancelled = self.book.cancel(order_id).expect("open order is resting");
+                debug_assert_eq!(cancelled, order.remaining());
+                order.cancelled = cancelled;
+                CommandResult {
+                    cancelled,
+                    ..CommandResult::empty(seq, Outcome::Accepted)
                 }
             }
+        }
+    }
+
+    fn active_order(
+        orders: &mut HashMap<u64, OrderStatus>,
+        order_id: u64,
+    ) -> Result<&mut OrderStatus, Outcome> {
+        let order = orders.get_mut(&order_id).ok_or(Outcome::UnknownOrder)?;
+        match order.state() {
+            OrderState::Filled => Err(Outcome::AlreadyFilled),
+            OrderState::Cancelled => Err(Outcome::AlreadyCancelled),
+            OrderState::Open | OrderState::PartiallyFilled => Ok(order),
+        }
+    }
+
+    fn amend(&mut self, seq: u64, command_id: u64, order_id: u64, remaining: i64) -> CommandResult {
+        if remaining <= 0 {
+            return CommandResult::empty(seq, Outcome::InvalidRemaining);
+        }
+        let order = match Self::active_order(&mut self.orders, order_id) {
+            Ok(order) => order,
+            Err(reason) => return CommandResult::empty(seq, reason),
+        };
+        let previous_remaining = order.remaining();
+        let previous_priority = order.priority.expect("active order has priority");
+        let decision = self.policy.decide(previous_remaining, remaining);
+        // A lone order or an order already at the tail still acquires a
+        // fresh priority stamp on requeue, even if its index cannot change.
+        let priority = if decision.requeues() {
+            Priority { seq, command_id }
+        } else {
+            previous_priority
+        };
+        let change = Amendment {
+            seq,
+            command_id,
+            order_id,
+            previous_remaining,
+            remaining,
+            previous_priority,
+            priority,
+            decision,
+        };
+        if decision != AmendDecision::Unchanged {
+            let delta = i128::from(change.delta());
+            self.book.amend(&change);
+            order.increased += delta.max(0);
+            order.reduced += (-delta).max(0);
+            order.priority = Some(priority);
+            debug_assert_eq!(order.remaining(), remaining);
+        }
+        CommandResult {
+            remaining,
+            amendment: Some(Box::new(change)),
+            ..CommandResult::empty(seq, Outcome::Accepted)
         }
     }
 }

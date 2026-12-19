@@ -4,11 +4,13 @@
 //! keeps its queue position on a partial fill. There is no wall clock.
 //!
 //! [`OrderBook`] tracks active IDs only. Use [`Session`] for sequenced
-//! commands, retry-safe receipts and the lifetime of accepted orders.
+//! commands, same-price amendments, retry-safe receipts and order history.
 
 #![forbid(unsafe_code)]
 
+mod amend;
 mod session;
+pub use amend::{AmendDecision, AmendPolicy, Amendment, Priority};
 pub use session::{
     Command, CommandResult, InputError, OrderState, OrderStatus, Outcome, Receipt, Session,
 };
@@ -184,17 +186,37 @@ impl OrderBook {
         let &(side, price) = self.active.get(&id).ok_or(BookError::NotActive)?;
         let levels = self.levels_mut(side);
         let queue = levels.get_mut(&price).expect("active ID has a price level");
-        let index = queue
-            .iter()
-            .position(|order| order.id == id)
-            .expect("active ID has a resting order");
         // A swap removal would silently change FIFO priority.
-        let order = queue.remove(index).expect("index found in this queue");
+        let order = queue
+            .remove(Self::position(queue, id))
+            .expect("order found");
         if queue.is_empty() {
             levels.remove(&price);
         }
         self.active.remove(&id);
         Ok(order.remaining)
+    }
+
+    // Only a session can supply a validated decision. The price, side and
+    // active index stay intact, so there is no new submission or crossing.
+    fn amend(&mut self, change: &Amendment) {
+        let id = change.order_id;
+        let (side, price) = self.active[&id];
+        let queue = self.levels_mut(side).get_mut(&price).expect("active level");
+        let index = Self::position(queue, id);
+        debug_assert_eq!(queue[index].remaining, change.previous_remaining);
+        queue[index].remaining = change.remaining;
+        if change.decision.requeues() && index + 1 < queue.len() {
+            let order = queue.remove(index).expect("order found");
+            queue.push_back(order);
+        }
+    }
+
+    fn position(queue: &VecDeque<RestingOrder>, id: u64) -> usize {
+        queue
+            .iter()
+            .position(|order| order.id == id)
+            .expect("active ID has a resting order")
     }
 
     fn levels_mut(&mut self, side: Side) -> &mut Levels {

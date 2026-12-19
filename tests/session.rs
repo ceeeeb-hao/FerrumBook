@@ -211,7 +211,7 @@ fn sweep_then_rest_updates_both_roles_and_preserves_trade_order_on_retry() {
     send(&mut s, 3, limit(30, Buy, 99, 2));
     assert_replay(&posted, &send(&mut s, u64::MAX, sweep));
     let done = s.status(u64::MAX).unwrap();
-    assert_eq!(done.filled, max);
+    assert_eq!(done.filled, i128::from(max));
     assert_eq!(done.state(), OrderState::Filled);
     assert_eq!(s.book().best_price(Sell), None);
 }

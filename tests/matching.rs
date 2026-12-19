@@ -1,4 +1,7 @@
-use ferrumbook_core::{BookError, OrderBook, Side, Side::*, Trade};
+#[path = "../examples/support/mod.rs"]
+mod support;
+
+use ferrumbook_core::{BookError, Command, OrderBook, Side, Side::*, Trade};
 
 fn queue(book: &OrderBook, side: Side, price: i64) -> Vec<(u64, i64)> {
     book.queue(side, price)
@@ -17,39 +20,25 @@ fn fill(maker: u64, taker: u64, price: i64, quantity: i64) -> Trade {
 
 #[test]
 fn frozen_prefix_preserves_the_first_sellers_priority() {
-    // Only the first three fixture rows are basic limit orders. Do not
-    // silently treat the future amend or its retry as a cancel and replace.
-    let rows: Vec<_> = include_str!("../docs/priority.csv")
-        .lines()
-        .skip(1)
-        .collect();
-    assert_eq!(rows.len(), 6);
     let expected = [
         vec![(40, 10)],
         vec![(40, 10), (30, 8)],
         vec![(40, 6), (30, 8)],
     ];
     let mut book = OrderBook::new();
-    for (i, row) in rows[..3].iter().enumerate() {
-        let fields: Vec<_> = row.split(',').collect();
-        let [seq, cmd, "new", id, side, price, qty, ""] = fields[..] else {
-            panic!("unexpected limit fixture row {row}");
+    for (i, (seq, cmd, command)) in support::inputs().take(3).enumerate() {
+        let Command::New {
+            order_id,
+            side,
+            price,
+            quantity,
+        } = command
+        else {
+            panic!("expected a limit order in the prefix");
         };
-        assert_eq!(seq, (i + 1).to_string());
+        assert_eq!(seq, (i + 1) as u64);
         assert_eq!(seq, cmd);
-        let side = match side {
-            "buy" => Buy,
-            "sell" => Sell,
-            _ => panic!("invalid side"),
-        };
-        let result = book
-            .submit(
-                id.parse().unwrap(),
-                side,
-                price.parse().unwrap(),
-                qty.parse().unwrap(),
-            )
-            .unwrap();
+        let result = book.submit(order_id, side, price, quantity).unwrap();
         if i == 2 {
             assert_eq!(result.trades, [fill(40, 20, 100, 4)]);
             assert_eq!(result.remaining, 0);
