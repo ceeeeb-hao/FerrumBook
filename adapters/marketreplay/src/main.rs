@@ -23,6 +23,12 @@ fn read_frame(input: &mut impl BufRead, line: &mut Vec<u8>) -> Result<bool> {
     Ok(true)
 }
 
+#[derive(serde::Serialize)]
+struct Item {
+    seq: String,
+    view: serde_json::Value,
+}
+
 fn serve(mut input: impl BufRead, mut output: impl Write) -> Result<()> {
     let mut line = Vec::new();
     if !read_frame(&mut input, &mut line)? {
@@ -51,7 +57,10 @@ fn serve(mut input: impl BufRead, mut output: impl Write) -> Result<()> {
             }
             serde_json::to_writer(
                 &mut frame,
-                &json!({"seq":d.seq.to_string(),"view":snapshot}),
+                &Item {
+                    seq: d.seq.to_string(),
+                    view: snapshot,
+                },
             )?;
             if frame.len() + 3 > MAX_FRAME {
                 return Err("response exceeds 8 MiB".into());

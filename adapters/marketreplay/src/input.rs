@@ -5,8 +5,7 @@ use ferrumbook_core::{Command, Side};
 use serde::{Deserialize, Deserializer};
 use std::{fmt::Display, str::FromStr};
 
-#[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Copy)]
 pub enum Mode {
     Trades,
     Full,
@@ -15,10 +14,10 @@ pub enum Mode {
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
-pub enum Hello {
+enum Hello {
     Hello {
         protocol: String,
-        mode: Mode,
+        mode: String,
         header: Header,
     },
 }
@@ -30,7 +29,7 @@ fn present<'de, D: Deserializer<'de>>(d: D) -> std::result::Result<Option<String
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase", deny_unknown_fields)]
-pub enum Header {
+enum Header {
     Header {
         format: String,
         rules: String,
@@ -93,7 +92,13 @@ pub fn handshake(line: &[u8]) -> Result<Mode> {
         }
         _ => return Err("invalid generator metadata".into()),
     }
-    Ok(mode)
+    // A JSON object such as {"full": null} is not a wire mode.
+    match mode.as_str() {
+        "trades" => Ok(Mode::Trades),
+        "full" => Ok(Mode::Full),
+        "aggregate" => Ok(Mode::Aggregate),
+        _ => Err("unsupported observation mode".into()),
+    }
 }
 
 #[derive(Deserialize)]

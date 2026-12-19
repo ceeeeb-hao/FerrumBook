@@ -110,6 +110,9 @@ def main():
     shutil.copyfile(HERE / "cases/session.jsonl", session)
     for mode in ("trades", "full", "aggregate"):
         compare("session-" + mode, peer, session, mode)
+    clean_report = run("clean-report", mr, "explain", "--input", session,
+                       "--adapter", peer, "--format", "markdown")
+    (out / "session.md").write_bytes(clean_report)
     stream = run("receipts", mr, "replay", "--adapter", peer, "--input", session)
     receipts = [row for row in map(json.loads, stream.splitlines()) if row["type"] == "receipt"]
     assert [r["outcome"] for r in receipts] == [
@@ -162,6 +165,9 @@ def main():
         bad = faulty_peer(Path(tmp))
         metadata["faulty_peer_sha256"] = digest(bad)
         save(out / "versions.json", metadata)
+        report = run("fault-report", mr, "explain", "--input", fifo,
+                     "--adapter", bad, "--format", "markdown", rc=1)
+        (out / "fifo-fault.md").write_bytes(report)
         compare("fault-aggregate", bad, fifo, "aggregate")
         for mode, seq, field in (("full", 3, "asks[0].order_id"), ("trades", 4, "trades[0].maker")):
             compare("fault-" + mode, bad, fifo, mode, difference=(seq, field))

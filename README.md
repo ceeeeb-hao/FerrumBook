@@ -101,6 +101,18 @@ cargo test --offline --locked --test verification
 
 [See the coverage and three deliberate faults](docs/verification.md).
 
+### Can an independent engine see the same bug?
+
+An optional Linux adapter runs FerrumBook against the C++ reference in
+[MarketReplay](https://github.com/ceeeeb-hao/MarketReplay). Deliberately
+move a partially filled order to the back in a temporary build. Price
+levels still agree. The queue diverges at input **3** and the next
+trade goes to order **30** instead of **40** at input **4**.
+
+[Reproduce the fault and shrink 1,004 commands to three](adapters/marketreplay/README.md).
+This comparison covers limit orders, cancels, rejections and retries.
+Amendments stay in the Rust model checks.
+
 ## Development
 
 The library and CLI use the Rust standard library only. From a checkout,

@@ -115,6 +115,7 @@ fn rejects_incompatible_or_partial_handshakes() {
     for (path, value) in [
         ("/protocol", json!(1)),
         ("/mode", json!("depth")),
+        ("/mode", json!({"full": null})),
         ("/header/format", json!("2")),
         ("/header/rules", json!("1")),
         ("/header/instrument", json!("")),

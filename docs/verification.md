@@ -103,3 +103,11 @@ The review shows both production policies for those inputs. The expected
 and actual values in the Rust failure are the evidence for the model
 comparison. The clean executable will not reproduce a temporary code
 mutation once the script removes the scratch copy.
+
+## Independent C++ comparison
+
+The optional [MarketReplay check](../adapters/marketreplay/README.md) runs
+the partial-fill mutation through a separate Linux process. It checks
+whether a queue error becomes visible before the first incorrect fill.
+The full receipt also distinguishes new effects from historical results.
+Use the Rust checks above for native amendments and policy comparisons.
