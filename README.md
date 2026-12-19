@@ -4,26 +4,32 @@
 book. It matches one instrument in price-time order and lets you inspect
 the FIFO queue at any price.
 
-## See the queue
+## Same depth, different maker
 
-Two sellers post at 100. Order 40 arrives before order 30. A buyer takes
-four lots. Which seller is next?
+Two sellers post at 100. Order 40 arrives first, fills four lots and then
+reduces its remaining quantity from six to four. Does it keep its place?
 
 ```sh
 cargo run --quiet --example priority
 ```
 
 ```text
-asks   100  40(10)
-asks   100  40(10)  30(8)
-fill   maker=40 taker=20 price=100 lots=4
-asks   100  40(6)  30(8)
+seq  A  ReduceKeeps              | B  ChangeRequeues
+  1  40(10)@1          post      | 40(10)@1          post
+  2  40(10)@1 30(8)@2  post      | 40(10)@1 30(8)@2  post
+  3  40(6)@1 30(8)@2   maker 40  | 40(6)@1 30(8)@2   maker 40
+  4  40(4)@1 30(8)@2   keep      | 30(8)@2 40(4)@4   requeue
+  5  40(4)@1 30(8)@2   retry     | 30(8)@2 40(4)@4   retry
+  6  40(3)@1 30(8)@2   maker 40  | 30(7)@2 40(4)@4   maker 30
 ```
 
-**Order 40 still leads.** Its six remaining lots keep their place. A
-depth feed would show only 14 lots at 100, hiding who gets the next fill.
+Read `40(4)@1` as order 40 with four lots left and priority from input 1.
+**The queue splits at input 4.** Policy A keeps the seller in front.
+Policy B moves it behind order 30. Retrying the amendment changes nothing.
+The next one-lot buy fills against different makers even though both
+books finish with eleven lots at 100.
 
-[Read the example](examples/priority.rs) · [Follow the six-input scenario](docs/priority.md) · [Inspect the tests](tests/matching.rs)
+[Example](examples/priority.rs) · [Six inputs](docs/priority.csv) · [Rules and hand-calculated results](docs/priority.md) · [Tests](tests/amendments.rs)
 
 ## Use the book
 
@@ -65,5 +71,4 @@ The session returns the historical receipt without reopening either order.
 
 This early library uses the Rust standard library only. From a checkout,
 run `cargo test --locked` with a Rust toolchain and a working native linker.
-The priority example covers inputs 1–3 of the specification. Amendment
-policies and snapshot recovery are planned.
+Session history is in memory. Snapshot recovery is planned.
