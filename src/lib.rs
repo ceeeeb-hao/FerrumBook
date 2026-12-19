@@ -3,10 +3,15 @@
 //! Prices are integer ticks and quantities are integer lots. A resting order
 //! keeps its queue position on a partial fill. There is no wall clock.
 //!
-//! This layer tracks active orders only. Callers must supply fresh IDs for
-//! new orders and must not resend commands as a way of retrying them.
+//! [`OrderBook`] tracks active IDs only. Use [`Session`] for sequenced
+//! commands, retry-safe receipts and the lifetime of accepted orders.
 
 #![forbid(unsafe_code)]
+
+mod session;
+pub use session::{
+    Command, CommandResult, InputError, OrderState, OrderStatus, Outcome, Receipt, Session,
+};
 
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::fmt;
@@ -63,6 +68,16 @@ impl fmt::Display for BookError {
 
 impl std::error::Error for BookError {}
 
+fn validate_limit(price: i64, quantity: i64) -> Result<(), BookError> {
+    if price <= 0 {
+        return Err(BookError::InvalidPrice);
+    }
+    if quantity <= 0 {
+        return Err(BookError::InvalidQuantity);
+    }
+    Ok(())
+}
+
 type Levels = BTreeMap<i64, VecDeque<RestingOrder>>;
 
 /// A single-writer book. Only nonempty levels and active IDs are retained.
@@ -108,12 +123,7 @@ impl OrderBook {
         limit: i64,
         quantity: i64,
     ) -> Result<Execution, BookError> {
-        if limit <= 0 {
-            return Err(BookError::InvalidPrice);
-        }
-        if quantity <= 0 {
-            return Err(BookError::InvalidQuantity);
-        }
+        validate_limit(limit, quantity)?;
         // Check before crossing. Even a fully marketable duplicate must not trade.
         if self.active.contains_key(&id) {
             return Err(BookError::DuplicateActiveId);

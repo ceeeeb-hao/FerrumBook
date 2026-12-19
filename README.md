@@ -44,12 +44,26 @@ assert_eq!(book.queue(Sell, 100).next().unwrap().id, 30);
   the resting order's price. Unfilled quantity rests at the incoming limit.
 - Cancelling removes all remaining lots and preserves the order of peers.
   The book scans only the affected price level to locate the order.
-- Supply fresh order IDs. The book rejects duplicate **active** IDs before
-  matching. It keeps no terminal history and cannot deduplicate retries.
+- The low-level `OrderBook` rejects duplicate **active** IDs. Use a
+  `Session` when submitting commands that may be retried.
+
+## What happens if a fill is delivered twice?
+
+A buyer takes four lots from order 40. The seller cancels the remaining
+six. Now the buyer's original command arrives again.
+
+| Observation on retry | Result |
+| --- | --- |
+| Original trade | 4 lots at 100 |
+| New volume to account for | 0 lots |
+| Current state of order 40 | Cancelled, 4 filled and 6 cancelled |
+
+The session returns the historical receipt without reopening either order.
+[Run the retry example and see the rules](docs/session.md).
 
 ## Development
 
 This early library uses the Rust standard library only. From a checkout,
 run `cargo test --locked` with a Rust toolchain and a working native linker.
-The example covers inputs 1–3 of the specification. Session history, retry
-handling, amendment policies and snapshot recovery are planned.
+The priority example covers inputs 1–3 of the specification. Amendment
+policies and snapshot recovery are planned.

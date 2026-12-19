@@ -4,8 +4,9 @@ Two sellers arrive at the same price. The first seller gets a partial
 fill and then cuts its remaining quantity. Does it still go first?
 
 This is the hand-calculated specification for [the six inputs](priority.csv).
-The current Rust book runs rows **1–3**. Rows **4–6** describe future
-amendment and retry behavior. These policies are illustrative and make no
+The current Rust book runs rows **1–3**. Rows **4–6** require a future
+amendment command. Sessions already support [retries](session.md) of new
+orders and cancellations. These policies are illustrative and make no
 claim about a particular venue.
 
 ## Terms
