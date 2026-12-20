@@ -70,7 +70,8 @@ assert_eq!(book.queue(Sell, 100).next().unwrap().id, 30);
 - Prices and quantities are positive integer ticks and lots. Trades use
   the resting order's price. Unfilled quantity rests at the incoming limit.
 - Cancelling removes all remaining lots and preserves the order of peers.
-  The book scans only the affected price level to locate the order.
+  Within a level the book checks both endpoints first. Interior lookups
+  still take linear time in the worst case.
 - The low-level `OrderBook` rejects duplicate **active** IDs. Use a
   `Session` when submitting commands that may be retried.
 
@@ -134,6 +135,16 @@ fill     #6  maker=30 price=100 lots=1
 Sorting by creation time would give the fill to 40. Losing the retry
 record would change the receipt even if the fill still went to 30.
 [Run both recovery checks](docs/snapshots.md).
+
+## How much does queue position matter?
+
+On one Xeon D-1548, at 10,000 orders per price, checking the endpoints
+first and scanning long queues in blocks cut median random cancellation
+latency by **7.2%** and amendment latency by **9.5%** across six pairs.
+At depth 100, cancelling the middle order got **4.6% slower**.
+These are single-writer Rust session calls on synthetic inputs.
+
+[See latency distributions and trade-offs](bench/results/README.md) · [Reproduce the experiment](bench/README.md)
 
 ## Development
 
