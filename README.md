@@ -113,8 +113,31 @@ trade goes to order **30** instead of **40** at input **4**.
 This comparison covers limit orders, cancels, rejections and retries.
 Amendments stay in the Rust model checks.
 
+## Who gets the fill after a restart?
+
+Under `ChangeRequeues`, order 40 gave up its place when it reduced its
+quantity at input 4. Save that state, exit and resume in another process
+with a fresh file path.
+
+```sh
+cargo run --quiet --offline --locked --example recovery -- save target/cut4-example.fb
+cargo run --quiet --offline --locked --example recovery -- resume target/cut4-example.fb
+```
+
+```text
+saved    #4  30(8)@2 -> 40(4)@4
+restored #4  30(8)@2 -> 40(4)@4
+retry    #5  original=4 replayed=true new_amendment=false
+fill     #6  maker=30 price=100 lots=1
+```
+
+Sorting by creation time would give the fill to 40. Losing the retry
+record would change the receipt even if the fill still went to 30.
+[Run both recovery checks](docs/snapshots.md).
+
 ## Development
 
 The library and CLI use the Rust standard library only. From a checkout,
 run `cargo test --locked` with a Rust toolchain and a working native linker.
-Session history is in memory. Snapshot recovery is planned.
+Session history lives in memory. Callers choose when to save and reload a
+checkpoint. There is no automatic persistence or crash-safe write protocol.

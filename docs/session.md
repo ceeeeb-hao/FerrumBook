@@ -96,5 +96,28 @@ accepted no-op with a historical decision and no new effect.
    existence and terminal-state checks as cancellations.
 
 A session retains all first results, trades and accepted orders. Memory grows
-with the history. Dropping it loses this history. A new session has a fresh
-ID namespace. There is no durable retry guarantee across process restarts.
+with the history. A new session starts empty. Use a checkpoint to recover
+earlier decisions. The caller is responsible for retaining the checkpoint
+and any later inputs.
+
+## Checkpoint a session
+
+```rust
+use ferrumbook_core::{AmendPolicy, Command, Session, Side};
+
+let policy = AmendPolicy::ChangeRequeues;
+let mut s = Session::identified(7, policy);
+let sell = Command::New { order_id: 40, side: Side::Sell, price: 100, quantity: 10 };
+let first = s.process(1, 100, 11, sell).unwrap();
+let bytes = s.snapshot();
+let mut next = Session::from_snapshot(&bytes, 7, policy).unwrap();
+let retry = next.process(2, 101, 11, sell).unwrap();
+assert!(retry.replayed);
+assert_eq!(first.result, retry.result);
+assert_eq!(next.book().active_ids(), [40]);
+```
+
+`restore(&bytes)` validates the snapshot against the receiving session ID
+and policy before replacing its contents. Restoring an earlier checkpoint
+rolls back the watermark. The default constructors use session ID zero.
+Assign distinct IDs with `Session::identified` to separate instruments or runs.
