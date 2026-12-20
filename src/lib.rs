@@ -241,11 +241,18 @@ impl OrderBook {
             return last;
         }
 
+        // The block scan costs more than it saves on shallow levels. Keep
+        // the simple search there (see bench/README.md for the comparison).
+        if queue.len() < 128 {
+            return queue.iter().position(|o| o.id == id).expect("active order");
+        }
+
         // Search the physical slices without moving the head. Only the second
         // slice needs an offset to recover the logical FIFO position.
         let (first, second) = queue.as_slices();
         let find = |part: &[RestingOrder]| {
-            let mut blocks = part.chunks_exact(8);
+            const WIDTH: usize = 8;
+            let mut blocks = part.chunks_exact(WIDTH);
             // Check a whole block before branching. Only a matching block
             // needs a second pass to recover the individual FIFO position.
             for (i, block) in blocks.by_ref().enumerate() {
@@ -253,7 +260,7 @@ impl OrderBook {
                     .iter()
                     .fold(false, |hit, order| hit | (order.id == id))
                 {
-                    return block.iter().position(|o| o.id == id).map(|j| i * 8 + j);
+                    return block.iter().position(|o| o.id == id).map(|j| i * WIDTH + j);
                 }
             }
             let tail = blocks.remainder();

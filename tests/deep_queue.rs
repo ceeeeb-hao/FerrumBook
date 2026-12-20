@@ -1,5 +1,27 @@
 use ferrumbook_core::{AmendPolicy, Command, OrderBook, Session, Side};
 
+#[test]
+fn every_interior_offset_around_the_scan_threshold() {
+    for depth in [127u64, 128, 129, 135, 136, 137] {
+        let mut book = OrderBook::new();
+        // Descending IDs prevent an accidental search by numeric order.
+        let mut expected: Vec<_> = (0..depth).rev().collect();
+        for &id in &expected {
+            book.submit(id, Side::Buy, 100, 1).unwrap();
+        }
+        for i in 0..depth as usize {
+            let id = expected.remove(i);
+            assert_eq!(book.cancel(id), Ok(1));
+            book.submit(id, Side::Buy, 100, 1).unwrap();
+            expected.push(id);
+            assert!(book
+                .queue(Side::Buy, 100)
+                .map(|o| o.id)
+                .eq(expected.iter().copied()));
+        }
+    }
+}
+
 // A split deque can have interior hits on either side of the physical wrap.
 // Reuse vacated IDs as well as slots, and check the entire surviving order.
 #[test]
