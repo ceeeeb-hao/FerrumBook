@@ -54,7 +54,10 @@ def check(root, env):
     path = "target/after-four.fb"
     save, resume = [*recovery, "save", path], [*recovery, "resume", path]
     commands = [line for lang, body in blocks if lang == "sh" for line in body.splitlines()]
-    assert commands == [" ".join(cmd) for cmd in (review, example, save, resume)]
+    version = re.search(r'^version = "([^"]+)"', (root / "Cargo.toml").read_text(), re.M)[1]
+    checkout = [f"git clone --branch v{version} --depth 1 https://github.com/ceeeeb-hao/FerrumBook.git",
+                "cd FerrumBook"]
+    assert commands == checkout + [" ".join(cmd) for cmd in (review, example, save, resume)]
     run(*review)
     output = root / "review.html"
     html = output.read_text(encoding="utf8")
@@ -63,6 +66,7 @@ def check(root, env):
     report = run(*cargo, "--", "--format", "json").strip()
     assert report in html and "__REPORT__" not in html
     data = json.loads(report)
+    assert data["engine"] == version
     assert (data["schema"], data["rules"], data["firstQueue"], data["firstTrade"]) == (1, 1, 4, 6)
     assert [data["frames"][-1][k]["newTrades"][0]["maker"] for k in "ab"] == ["40", "30"]
     assert [data["probe"][k][0]["maker"] for k in "ab"] == ["40", "30"]

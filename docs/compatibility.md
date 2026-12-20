@@ -6,7 +6,7 @@ Pin a Git revision when exchanging a report, a fixture or a bug reproduction. Th
 
 | Surface | Current contract | Where to check |
 | --- | --- | --- |
-| Rust API | `ferrumbook-core` 0.0.0, edition 2021, local path dependency, publishing disabled. No stable API or ABI promised. | [Manifest](../Cargo.toml) · [Session](session.md) |
+| Rust API | `ferrumbook-core` 0.0.1, edition 2021, local path or pinned Git dependency. No crates.io package, stable API or ABI promised. | [Manifest](../Cargo.toml) · [Session](session.md) |
 | Matching | Rule revision 1. Default `ReduceKeeps` preserves priority on reduction. `ChangeRequeues` sends reductions to the tail. Both requeue increases. Same size preserves position. | [Rules and worked history](priority.md) |
 | Input | `priority-csv-v1`, empty book, 1–512 sequential deliveries, zero logical time. The cap applies to the review CLI. | [CSV and CLI](review.md) |
 | Output | JSON schema 1, IDs, prices and lot counts are decimal strings. HTML embeds that JSON. Use JSON for automation. Text and page layout can change. | [Expected observations](review.expected.json) |

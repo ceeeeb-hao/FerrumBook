@@ -31,9 +31,10 @@ python3 bench/verify.py
 
 The preview check exports **committed HEAD** into a temporary directory and starts with an empty Cargo home and build directory. It runs both homepages' shared commands, checks the checkpoint and renders the trial kits. A separate application imports the library using the printed path dependency. The remaining commands use the current checkout. Benchmark verification checks archived data. [Fresh measurements](../bench/README.md) and [cross-engine tests](../adapters/marketreplay/README.md) have separate prerequisites.
 
-## Before a public preview
+## What these checks leave open
 
-- Record the tested commit and toolchains. Run the checks above and the pinned C++ comparison. Inspect both report languages at desktop and narrow widths.
-- [Run the independent trial](trial.md). Record wrong answers and missing evidence as well as completion times. Automated checks cannot establish whether the explanation helps readers.
-- Review the distribution terms and dependency notices, repository visibility and name availability before publishing. The Rust core has no third-party crates. The optional peer uses [serde and serde_json](../adapters/marketreplay/Cargo.toml) with its own lockfile. MarketReplay is built separately. The examples and trial logs are synthetic. Screenshots show the local HTML report. No exchange feed or customer data is needed.
-- Decide whether to ship a preview only after those reviews. This checklist does not authorize a tag, package upload or release.
+The [independent reader trial](trial.md) is planned after the initial preview. Automated checks establish that the examples run. They cannot tell us whether readers diagnose an incident faster or more accurately.
+
+## Sources and licensing
+
+FerrumBook is [MIT licensed](../LICENSE). The core and CLI use only the Rust standard library. The optional peer uses [serde and serde_json](../adapters/marketreplay/Cargo.toml) with a separate [lockfile](../adapters/marketreplay/Cargo.lock). Inspect the dependency license fields with `cargo metadata --locked --format-version 1 --manifest-path adapters/marketreplay/Cargo.toml`. MarketReplay is built separately. The examples and trial logs are synthetic. Both screenshots show the local HTML report.

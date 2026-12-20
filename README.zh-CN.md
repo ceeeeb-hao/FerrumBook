@@ -1,38 +1,43 @@
-# FerrumBook
+![FerrumBook · 同价 12 手，A 的队首是 40，B 的队首是 30](docs/ferrumbook.svg)
 
-**下一笔成交轮到谁？** · [English](README.md) · [兼容范围](docs/compatibility.md) · [验证证据](docs/evidence.md)
+[English](README.md) · **简体中文**　 | 　v0.0.1 预览版 · [MIT](LICENSE) · [兼容范围](docs/compatibility.md) · [验证证据](docs/evidence.md) · [性能实测](bench/results/README.md)
 
-FerrumBook 是一个可嵌入的 Rust 限价订单簿。沿着一笔挂单，查看改单、重试和重启前后的排队顺序，找出它在哪一步让出了队首。
+## 两边都剩 11 手，为什么成交给了不同的人？
 
-## 两边都剩 11 手，成交却给了不同的人
+**FerrumBook 是一个可嵌入的 Rust 限价订单簿。** 它能把同一批指令按两种规则逐条回放，让你看到哪笔改单改变了队位，以及重试和重启后谁能拿到下一笔成交。
 
-在价格 100，**#40** 先挂卖 10 手，**#30** 随后挂卖 8 手。买方吃掉 #40 的 4 手。#40 把剩余量从 6 手改为 4 手，重发一次改单。此时又来了一笔 1 手的买单。
+在价格 100，卖单 **#40** 先挂 10 手，**#30** 后挂 8 手。买方吃掉 #40 的 4 手。现在 #40 把余量从 6 手减至 4 手，还排第一吗？
 
 | [六条输入](docs/priority.csv) | A · 减量保位 | B · 改量排尾 |
 | --- | --- | --- |
 | 1–3 · 部分成交后 | #40 → #30 | #40 → #30 |
 | 4 · 减量 | **#40** → #30 | **#30** → #40 |
-| 5 · 重试 | 返回第 4 条回执 | 返回第 4 条回执 |
-| 6 · 买入 1 手 | **#40** 成交 | **#30** 成交 |
-| 最终卖盘深度 | 11 手 | 11 手 |
+| 5 · 重试改单 | 返回第 4 条回执 | 返回第 4 条回执 |
+| 6 · 再买 1 手 | **#40** 成交，剩 11 手 | **#30** 成交，剩 11 手 |
 
-在第 4 条后重启 B。若恢复时按下单时间排序，**#40** 会错误地回到队首。若只丢了重试记录，成交仍归 **#30**，但回执会指向第 5 条。[复现两种恢复错误](docs/snapshots.md)。
+## 本地打开交互报告
+
+准备好 Git、Rust 1.85+ 和本机链接器。克隆后可离线运行，核心库和命令行只依赖 Rust 标准库。
 
 ```sh
+git clone --branch v0.0.1 --depth 1 https://github.com/ceeeeb-hao/FerrumBook.git
+cd FerrumBook
 cargo run --quiet --locked --offline -- --format html --out review.html
 ```
 
-准备好 Rust 1.85+ 和本机链接器，在仓库根目录运行后，用浏览器打开 **review.html**。核心库和命令行只用标准库，覆盖单标的、整数价格与数量、限价单、整单撤销和改剩余量。[查看适用范围与局限](docs/compatibility.md)。
+用浏览器打开 **review.html**。点击任一队列中的 **#30**，看它如何在没有发出指令的情况下前移。前进到第 **6** 条，查看首次成交分歧。
 
 ![第 4 条之后两边各有 12 手，只有规则 B 下的订单 30 排在队首。](docs/review.zh-CN.png)
 
-点击任一队列中的 **#30**，看看它如何在没有发出指令的情况下前移。前进到第 **6** 条，查看首笔有分歧的实际成交。下方的合成买单只在第 **4** 条后的副本上运行，不计入原始成交。
+底部的合成买单只在第 **4** 条后的副本上运行，不计入原始成交。报告包含全部输入，分享前请检查数据。
 
 [导入自己的 CSV](docs/review.md) · [手算撮合规则](docs/priority.md) · [试试更深的队列](docs/deep.csv)
 
-## 换一个进程，从第 4 条继续
+## 重启后，成交正确就够了吗？
 
-每次导出请用新文件名。[终端示例](examples/priority.rs)并排打印两种规则的结果。[恢复示例](examples/recovery.rs)保存 B 后退出，新进程载入快照，只提交最后两条输入。
+在第 4 条后保存 B。若恢复时按下单时间排序，**#40** 会错误地回到队首。若只丢了重试记录，成交仍归 **#30**，但回执会错误地指向第 5 条。[复现两种恢复错误](docs/snapshots.md)。
+
+[终端示例](examples/priority.rs)并排打印两种规则的结果。[恢复示例](examples/recovery.rs)在另一个进程中只提交最后两条输入。每次导出请用新文件名。
 
 ```sh
 cargo run --quiet --locked --offline --example priority
@@ -51,7 +56,10 @@ fill     #6  maker=30 price=100 lots=1
 
 ## 嵌入 Rust 项目
 
-在 FerrumBook 旁边建一个 Cargo 应用，把依赖加入 `Cargo.toml`，将下面的精简案例粘到 `src/main.rs`，运行 `cargo run --offline`。试着将规则改为 `ReduceKeeps`，最后一行断言会显示实际成交给了 **40**。
+在 FerrumBook 旁边建一个 Cargo 应用，将依赖加入 `Cargo.toml`，把下面的精简案例粘到 `src/main.rs`，运行 `cargo run --offline`。把规则改为 `ReduceKeeps`，最后一行断言会显示实际成交给了 **40**。
+
+<details>
+<summary>展开完整示例 · 改单、恢复、重试和下一笔成交</summary>
 
 ```toml
 [dependencies]
@@ -81,7 +89,18 @@ fn main() {
 }
 ```
 
-需要处理重试、查询终态时使用 [Session](docs/session.md)，记账只消费本次新增的效果。底层 `OrderBook` 只跟踪活跃订单 ID。
+</details>
+
+## 代码导览
+
+| 想看什么 | 从这里开始 |
+| --- | --- |
+| 单标的限价撮合与整单撤销 | [OrderBook](src/lib.rs) 按价格和时间排序，只跟踪活跃订单 ID |
+| 改剩余量、重试与恢复 | [Session](docs/session.md) 保存首次回执和订单终态，[快照](src/session/snapshot.rs)保留队位 |
+| 比较两种规则 | [命令行](src/bin/ferrumbook/main.rs) 输出文本、JSON 或离线 HTML，最多 512 条输入 |
+| 核对撮合实现 | [独立参考模型](tests/verification/model.rs)与可选的 [MarketReplay 适配器](adapters/marketreplay/README.md) |
+
+使用整数价格和数量。两种改单规则仅用于演示。聚合行情无法还原真实排队位置，长会话的历史记录会持续占用内存。[适用范围与局限](docs/compatibility.md)。
 
 ## 如何验证这些结果？
 
@@ -89,4 +108,4 @@ fn main() {
 - **跨引擎对照。** Linux 下可选的 [MarketReplay 验证](adapters/marketreplay/README.md)把人为注入的 FIFO 故障从 1,004 条命令缩减到 3 条。该对照不覆盖改单和快照。
 - **性能取舍。** 在一台 Xeon D-1548 上，每价位 10,000 单时，随机撤单和改单延迟中位数分别下降 **7.2%** 和 **9.5%**。深度 100 时，撤销队列中间的订单反而慢了 **4.6%**。[实测数据](bench/results/README.md) · [复现实验](bench/README.md)。
 
-[验证目录与复跑命令](docs/evidence.md) · [独立试用指南](docs/trial.md)
+[复跑检查](docs/evidence.md) · [后续独立试用](docs/trial.md) · [MIT 许可证](LICENSE) © 2026 ceeeeb-hao

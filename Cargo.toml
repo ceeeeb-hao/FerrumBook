@@ -1,6 +1,8 @@
 [package]
 name = "ferrumbook-core"
-version = "0.0.0"
+version = "0.0.1"
+license = "MIT"
+rust-version = "1.85"
 edition = "2021"
 publish = false
 description = "A deterministic, single-instrument limit order book with inspectable FIFO queues"
