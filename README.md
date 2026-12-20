@@ -1,128 +1,43 @@
 # FerrumBook
 
-**Who gets the next fill?** FerrumBook is an embeddable Rust limit order
-book. It matches one instrument in price-time order and lets you inspect
-the FIFO queue at any price.
+**Which order gets the next fill?** · [简体中文](README.zh-CN.md) · [Compatibility](docs/compatibility.md) · [Evidence](docs/evidence.md)
+
+FerrumBook is an embeddable Rust limit order book. Follow a resting order through an amendment, a retry and a restart. See exactly when it loses its place.
 
 ## Same depth, different maker
 
-Two sellers post at 100. Order 40 arrives first, fills four lots and then
-reduces its remaining quantity from six to four. Does it keep its place?
+At price 100, **#40** posts 10 lots, then **#30** posts 8. A buyer takes 4 from #40. The seller cuts its remaining 6 to 4, retries that command, and another buyer takes 1.
 
-![The queue splits at input 4. A keeps order 40 first and B moves 30 ahead.](docs/review.png)
+| [Six inputs](docs/priority.csv) | A · ReduceKeeps | B · ChangeRequeues |
+| --- | --- | --- |
+| 1–3 · After the partial fill | #40 → #30 | #40 → #30 |
+| 4 · Reduce | **#40** → #30 | **#30** → #40 |
+| 5 · Retry | Original receipt 4 | Original receipt 4 |
+| 6 · Buy one | **#40** fills | **#30** fills |
+| Final depth | 11 lots | 11 lots |
 
-## Try the offline review
-
-From a checkout with Rust 1.85 or later, run the following command and
-open `review.html` in a browser. The report is a single file, works offline
-and includes English and Chinese views.
-
-```sh
-cargo run --locked --offline -- --format html --out review.html
-```
-
-Click order **30** to see how another seller's amendment moves it forward.
-Select input **6** to compare the recorded fills. The separate synthetic
-buy tests what would have happened immediately after input **4**.
-Use a new filename for each export.
-
-[Review your own CSV](docs/review.md) · [Compare a deeper queue](docs/deep.csv) · [Session API](docs/session.md)
-
-## Terminal walkthrough
+Restart B after input 4. Sorting by creation time would silently put **#40** back in front. Losing the retry record would still give the fill to **#30**, but the receipt would point to input 5. [Check both failures](docs/snapshots.md).
 
 ```sh
-cargo run --quiet --example priority
+cargo run --quiet --locked --offline -- --format html --out review.html
 ```
 
-```text
-seq  A  ReduceKeeps              | B  ChangeRequeues
-  1  40(10)@1          post      | 40(10)@1          post
-  2  40(10)@1 30(8)@2  post      | 40(10)@1 30(8)@2  post
-  3  40(6)@1 30(8)@2   maker 40  | 40(6)@1 30(8)@2   maker 40
-  4  40(4)@1 30(8)@2   keep      | 30(8)@2 40(4)@4   requeue
-  5  40(4)@1 30(8)@2   retry     | 30(8)@2 40(4)@4   retry
-  6  40(3)@1 30(8)@2   maker 40  | 30(7)@2 40(4)@4   maker 30
-```
+From a fresh checkout, use Rust 1.85+ and a native linker. Open **review.html** locally. The core and CLI use only the standard library. One instrument, integer ticks and lots, limit orders, full cancels and size amendments. [Scope and limits](docs/compatibility.md).
 
-Read `40(4)@1` as order 40 with four lots left and priority from input 1.
-**The queue splits at input 4.** Policy A keeps the seller in front.
-Policy B moves it behind order 30. Retrying the amendment changes nothing.
-The next one-lot buy fills against different makers even though both
-books finish with eleven lots at 100.
+![After input 4 both queues have 12 lots. Order 30 leads only under policy B.](docs/review.png)
 
-[Example](examples/priority.rs) · [Six inputs](docs/priority.csv) · [Rules and hand-calculated results](docs/priority.md) · [Tests](tests/amendments.rs)
+Select **#30** in either queue. It moves without sending a command. Advance to **6** for the first different recorded fill. The synthetic buy below the queues tests a copy of the book after **4**. It never enters the recorded history.
 
-## Use the book
+[Try your own CSV](docs/review.md) · [Hand-worked rules](docs/priority.md) · [Try a deeper queue](docs/deep.csv)
 
-```rust
-use ferrumbook_core::{OrderBook, Side::{Buy, Sell}};
+## Restart in another process
 
-let mut book = OrderBook::new();
-book.submit(40, Sell, 100, 10).unwrap();
-book.submit(30, Sell, 100, 8).unwrap();
-let buy = book.submit(20, Buy, 100, 4).unwrap();
-
-assert_eq!(buy.trades[0].maker, 40);
-assert_eq!(book.cancel(40), Ok(6));
-assert_eq!(book.queue(Sell, 100).next().unwrap().id, 30);
-```
-
-- Prices and quantities are positive integer ticks and lots. Trades use
-  the resting order's price. Unfilled quantity rests at the incoming limit.
-- Cancelling removes all remaining lots and preserves the order of peers.
-  Within a level the book checks both endpoints first. Interior lookups
-  still take linear time in the worst case.
-- The low-level `OrderBook` rejects duplicate **active** IDs. Use a
-  `Session` when submitting commands that may be retried.
-
-## What happens if a fill is delivered twice?
-
-A buyer takes four lots from order 40. The seller cancels the remaining
-six. Now the buyer's original command arrives again.
-
-| Observation on retry | Result |
-| --- | --- |
-| Original trade | 4 lots at 100 |
-| New volume to account for | 0 lots |
-| Current state of order 40 | Cancelled, 4 filled and 6 cancelled |
-
-The session returns the historical receipt without reopening either order.
-[Run the retry example and see the rules](docs/session.md).
-
-## How is the matching logic checked?
-
-Hold the policy fixed and replay the same inputs through a second
-implementation that scans a single list of orders. Each policy is checked
-against 13,550 bounded short histories, six seeded histories and hand-worked
-cases. The comparison reports the first mismatch with a replayable CSV prefix.
+Use fresh output paths for every run. The [walkthrough](examples/priority.rs) prints both policies. The [recovery example](examples/recovery.rs) saves B, exits and submits only the last two inputs on resume.
 
 ```sh
-cargo test --offline --locked --test verification
-```
-
-[See the coverage and three deliberate faults](docs/verification.md).
-
-### Can an independent engine see the same bug?
-
-An optional Linux adapter runs FerrumBook against the C++ reference in
-[MarketReplay](https://github.com/ceeeeb-hao/MarketReplay). Deliberately
-move a partially filled order to the back in a temporary build. Price
-levels still agree. The queue diverges at input **3** and the next
-trade goes to order **30** instead of **40** at input **4**.
-
-[Reproduce the fault and shrink 1,004 commands to three](adapters/marketreplay/README.md).
-This comparison covers limit orders, cancels, rejections and retries.
-Amendments stay in the Rust model checks.
-
-## Who gets the fill after a restart?
-
-Under `ChangeRequeues`, order 40 gave up its place when it reduced its
-quantity at input 4. Save that state, exit and resume in another process
-with a fresh file path.
-
-```sh
-cargo run --quiet --offline --locked --example recovery -- save target/cut4-example.fb
-cargo run --quiet --offline --locked --example recovery -- resume target/cut4-example.fb
+cargo run --quiet --locked --offline --example priority
+cargo run --quiet --locked --offline --example recovery -- save target/after-four.fb
+cargo run --quiet --locked --offline --example recovery -- resume target/after-four.fb
 ```
 
 ```text
@@ -132,23 +47,46 @@ retry    #5  original=4 replayed=true new_amendment=false
 fill     #6  maker=30 price=100 lots=1
 ```
 
-Sorting by creation time would give the fill to 40. Losing the retry
-record would change the receipt even if the fill still went to 30.
-[Run both recovery checks](docs/snapshots.md).
+`30(8)@2` means order 30 has eight lots left and acquired its position at input 2. Saving a checkpoint is the caller's responsibility. There is no automatic crash recovery.
 
-## How much does queue position matter?
+## Embed the engine
 
-On one Xeon D-1548, at 10,000 orders per price, checking the endpoints
-first and scanning long queues in blocks cut median random cancellation
-latency by **7.2%** and amendment latency by **9.5%** across six pairs.
-At depth 100, cancelling the middle order got **4.6% slower**.
-These are single-writer Rust session calls on synthetic inputs.
+Use a sibling Cargo application. Add the dependency to `Cargo.toml` and paste this shorter case into `src/main.rs`. Run `cargo run --offline`. Change the policy to `ReduceKeeps` and the final assertion will show **40** instead.
 
-[See latency distributions and trade-offs](bench/results/README.md) · [Reproduce the experiment](bench/README.md)
+```toml
+[dependencies]
+ferrumbook-core = { path = "../FerrumBook" }
+```
 
-## Development
+```rust
+use ferrumbook_core::{AmendPolicy, Command, Session, Side};
 
-The library and CLI use the Rust standard library only. From a checkout,
-run `cargo test --locked` with a Rust toolchain and a working native linker.
-Session history lives in memory. Callers choose when to save and reload a
-checkpoint. There is no automatic persistence or crash-safe write protocol.
+fn main() {
+    let policy = AmendPolicy::ChangeRequeues;
+    let mut s = Session::identified(7, policy);
+    let sell = |order_id| Command::New {
+        order_id, side: Side::Sell, price: 100, quantity: 8,
+    };
+    s.process(1, 0, 11, sell(40)).unwrap();
+    s.process(2, 0, 12, sell(30)).unwrap();
+    let reduce = Command::AmendRemaining { order_id: 40, remaining: 4 };
+    s.process(3, 0, 13, reduce).unwrap();
+
+    let mut next = Session::from_snapshot(&s.snapshot(), 7, policy).unwrap();
+    let retry = next.process(4, 0, 13, reduce).unwrap();
+    assert!(retry.replayed && retry.new_amendment().is_none());
+    let buy = Command::New { order_id: 50, side: Side::Buy, price: 100, quantity: 1 };
+    let fill = next.process(5, 0, 14, buy).unwrap();
+    assert_eq!(fill.new_trades()[0].maker, 30);
+}
+```
+
+Use [Session](docs/session.md) for retries and terminal order history. Consume only fresh effects for accounting. The lower-level `OrderBook` tracks active IDs only.
+
+## How do we know?
+
+- **Same rule, independent implementation.** A [list-based model](docs/verification.md) checks 13,550 bounded histories per policy plus seeded runs. Run `cargo test --locked --offline`.
+- **Another engine.** The optional Linux [MarketReplay comparison](adapters/marketreplay/README.md) shrinks an injected FIFO failure from 1,004 commands to three. This comparison excludes amendments and checkpoints.
+- **Performance trade-off.** On one Xeon D-1548 at 10,000 orders per price, median random cancel and amendment latency fell **7.2%** and **9.5%** respectively. At depth 100, middle cancels got **4.6% slower**. [Measured results](bench/results/README.md) · [Reproduce](bench/README.md).
+
+[Evidence and test commands](docs/evidence.md) · [Independent review guide](docs/trial.md)

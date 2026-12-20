@@ -517,7 +517,12 @@
         i = visible.indexOf(f),
         prev = frames[selected - 2];
       document.documentElement.lang = zh ? "zh-CN" : "en";
+      document.title = "FerrumBook • " + t("Queue review", "队位复盘");
+      el("order").setAttribute("aria-label", t("Filter by order", "按订单筛选"));
+      el("prev").setAttribute("aria-label", t("Previous input", "上一条输入"));
+      el("next").setAttribute("aria-label", t("Next input", "下一条输入"));
       el("lang").textContent = zh ? "English" : "中文";
+      el("lang").lang = zh ? "en" : "zh-CN";
       el("subtitle").textContent = t("Queue review", "队位复盘");
       const first = d.firstTrade && frames[d.firstTrade - 1];
       const delta = first
