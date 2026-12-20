@@ -195,7 +195,8 @@ impl OrderBook {
     }
 
     /// Remove the entire remainder, preserving the relative order of peers.
-    /// Locating the order within its level takes linear time in level depth.
+    /// Locating either endpoint takes constant time. Interior orders still
+    /// require a linear scan and may require shifting their neighbors.
     ///
     /// # Errors
     /// Returns [`BookError::NotActive`] if there is no such resting order.
@@ -230,9 +231,22 @@ impl OrderBook {
     }
 
     fn position(queue: &VecDeque<RestingOrder>, id: u64) -> usize {
-        queue
-            .iter()
-            .position(|order| order.id == id)
+        // Both callers already resolved an active ID at a nonempty level.
+        // Repeated changes to the newest order need no walk through its peers.
+        if queue[0].id == id {
+            return 0;
+        }
+        let last = queue.len() - 1;
+        if queue[last].id == id {
+            return last;
+        }
+
+        // Search the physical slices without moving the head. Only the second
+        // slice needs an offset to recover the logical FIFO position.
+        let (first, second) = queue.as_slices();
+        let find = |part: &[RestingOrder]| part.iter().position(|order| order.id == id);
+        find(first)
+            .or_else(|| find(second).map(|i| first.len() + i))
             .expect("active ID has a resting order")
     }
 
