@@ -11,6 +11,7 @@
 mod amend;
 mod session;
 pub use amend::{AmendDecision, AmendPolicy, Amendment, Priority};
+pub use session::snapshot::{SnapshotError, SNAPSHOT_VERSION};
 pub use session::{
     Command, CommandResult, InputError, OrderState, OrderStatus, Outcome, Receipt, Session,
 };

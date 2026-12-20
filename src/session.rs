@@ -1,6 +1,8 @@
 use crate::{AmendDecision, AmendPolicy, Amendment, OrderBook, Priority, Side, Trade};
 use std::{collections::HashMap, fmt, sync::Arc};
 
+pub(crate) mod snapshot;
+
 /// Business identity excludes the delivery sequence and logical time.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Command {
@@ -167,6 +169,7 @@ impl std::error::Error for InputError {}
 #[doc = include_str!("../docs/session.md")]
 #[derive(Debug, Default)]
 pub struct Session {
+    session_id: u64,
     policy: AmendPolicy,
     book: OrderBook,
     orders: HashMap<u64, OrderStatus>,
@@ -182,10 +185,21 @@ impl Session {
     }
 
     pub fn with_policy(policy: AmendPolicy) -> Self {
+        Self::identified(0, policy)
+    }
+
+    /// Give this single-instrument session an application-defined snapshot namespace.
+    pub fn identified(session_id: u64, policy: AmendPolicy) -> Self {
         Self {
+            session_id,
             policy,
             ..Self::default()
         }
+    }
+
+    /// The default constructors use namespace zero.
+    pub fn session_id(&self) -> u64 {
+        self.session_id
     }
 
     pub fn policy(&self) -> AmendPolicy {
