@@ -101,12 +101,29 @@ fn history(seed: u64) -> Vec<Input> {
     rows
 }
 
+const SEEDS: [u64; 6] = [1, 42, 20261219, 0xfeed_beef, 0x5eed_0011, u64::MAX];
+
+#[test]
+fn checkpointed_histories_against_continuous_model() {
+    for seed in SEEDS {
+        let rows = history(seed);
+        for policy in POLICIES {
+            super::check::compare_with_checkpoints(
+                &format!("restart seed={seed}"),
+                policy,
+                &rows,
+                &[1, 31, 97, 193, 257, 383, 384],
+            );
+        }
+    }
+}
+
 #[test]
 fn seeded_histories() {
     for policy in POLICIES {
         let (mut retries, mut conflicts, mut sweeps, mut increases, mut reductions) =
             (0, 0, 0, 0, 0);
-        for seed in [1, 42, 20261219, 0xfeed_beef, 0x5eed_0011, u64::MAX] {
+        for seed in SEEDS {
             let rows = history(seed);
             let m = compare(&format!("seed={seed}"), policy, &rows);
             let changed = rows

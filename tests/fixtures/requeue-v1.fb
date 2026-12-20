@@ -1,0 +1,17 @@
+FB 1 1 7 requeue 4 40 4
+C 1 1 new 40 S 100 10
+C 2 2 new 30 S 100 8
+C 3 3 new 20 B 100 4
+C 4 4 amend 40 4
+R 1 accepted 10 0 0
+R 2 accepted 8 0 0
+R 3 accepted 0 0 1
+T 40 20 100 4
+R 4 accepted 4 0 0
+A 4 4 40 6 4 1 1 4 4 reduced
+O 20 B 100 4 3 0 0 0 0 4 0 0
+O 30 S 100 8 2 2 2 0 0 0 0 8
+O 40 S 100 10 1 4 4 0 2 4 0 4
+Q S 100 30 8
+Q S 100 40 4
+CRC 2517cb5e

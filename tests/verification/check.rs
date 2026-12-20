@@ -160,6 +160,15 @@ fn state(s: &Session, m: &Model, prices: &BTreeSet<i64>, volume: i128, prefix: &
 }
 
 pub fn compare(case: &str, policy: AmendPolicy, inputs: &[Input]) -> Model {
+    compare_with_checkpoints(case, policy, inputs, &[])
+}
+
+pub fn compare_with_checkpoints(
+    case: &str,
+    policy: AmendPolicy,
+    inputs: &[Input],
+    cuts: &[usize],
+) -> Model {
     let mut s = Session::with_policy(policy);
     let mut m = Model::new(policy);
     let mut prices = BTreeSet::new();
@@ -233,6 +242,18 @@ pub fn compare(case: &str, policy: AmendPolicy, inputs: &[Input]) -> Model {
             );
         }
         state(&s, &m, &prices, volume, &prefix);
+        if cuts.contains(&(i + 1)) {
+            // The independent linear model never restarts.
+            s = Session::from_snapshot(&s.snapshot(), 0, policy).unwrap();
+            state(&s, &m, &prices, volume, &prefix);
+            for (&id, (_, expected)) in &m.history {
+                decision(
+                    s.result(id).expect("missing first result"),
+                    expected,
+                    &prefix,
+                );
+            }
+        }
     }
     // Later fills and cancellations must not rewrite unrelated receipts.
     // Also compare the public history query, including accepted no-ops.
