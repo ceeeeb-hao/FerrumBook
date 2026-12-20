@@ -244,7 +244,23 @@ impl OrderBook {
         // Search the physical slices without moving the head. Only the second
         // slice needs an offset to recover the logical FIFO position.
         let (first, second) = queue.as_slices();
-        let find = |part: &[RestingOrder]| part.iter().position(|order| order.id == id);
+        let find = |part: &[RestingOrder]| {
+            let mut blocks = part.chunks_exact(8);
+            // Check a whole block before branching. Only a matching block
+            // needs a second pass to recover the individual FIFO position.
+            for (i, block) in blocks.by_ref().enumerate() {
+                if block
+                    .iter()
+                    .fold(false, |hit, order| hit | (order.id == id))
+                {
+                    return block.iter().position(|o| o.id == id).map(|j| i * 8 + j);
+                }
+            }
+            let tail = blocks.remainder();
+            tail.iter()
+                .position(|o| o.id == id)
+                .map(|j| part.len() - tail.len() + j)
+        };
         find(first)
             .or_else(|| find(second).map(|i| first.len() + i))
             .expect("active ID has a resting order")
