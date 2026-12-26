@@ -41,7 +41,7 @@ uses `result` to model retransmission of the historical receipt.
 ## Check with MarketReplay
 
 To skip compilation, [download the bilingual reports](https://github.com/ceeeeb-hao/FerrumBook/raw/refs/heads/main/docs/ferrumbook-demo.zip)
-and open `ioc.html`. Select case C and set the queue delay to 2 ms. The
+and open `ioc.html`. In case C, use **Try a tie** to set the queue delay to 2 ms. The
 trade and terminal callbacks tie at 4 ms. Try both orders. The eager client
 plans 6 lots with the fill first and 10 with the terminal first.
 

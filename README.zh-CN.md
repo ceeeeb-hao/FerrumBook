@@ -20,7 +20,7 @@
 
 **[下载两份交互演示 · ZIP，22 KiB](https://github.com/ceeeeb-hao/FerrumBook/raw/refs/heads/main/docs/ferrumbook-demo.zip)** · [静态截图](docs/review.zh-CN.png) · [六条原始输入](docs/priority.csv)
 
-解压后用浏览器打开 **queue.html**。在第 **4** 条点选 **#30**，看看它为什么没发出任何指令就能前移。经过第 5 条重试，到第 **6** 条再买一手。A 允许减量保位，成交给 **#40**。B 要求改量排尾，成交给 **#30**。两个订单簿最后都剩 **11 手**。[逐步推演规则](docs/priority.md)
+解压后用浏览器打开 **queue.html**。在第 **4** 条点选 **#30**，看看它为什么没发出任何指令就能前移。切回「**全部订单**」，查看第 **5** 条重试和第 **6** 条买入。A 允许减量保位，成交给 **#40**。B 要求改量排尾，成交给 **#30**。两个订单簿最后都剩 **11 手**。[逐步推演规则](docs/priority.md)
 
 ## 已经成交 4 手，客户端怎么还打算再买 10 手？
 
@@ -32,7 +32,7 @@
 | B · 明细晚到 | 6 ms | 7 ms | **10 手** | 6 手 |
 | C · 明细已到，排队 5 ms | 1 ms | 7 ms | **10 手** | 6 手 |
 
-打开压缩包里的 **ioc.html**，对照 B 和 C。把 C 的排队时长调到 **2 ms**，让明细入账和撤单通知恰好落在同一时刻，再切换回调顺序。[MarketReplay](https://github.com/ceeeeb-hao/MarketReplay) 会用 FerrumBook 的成交记录检查客户端拟补的数量。两份报告都支持中英文离线交互，演示不会实际下单。
+打开压缩包里的 **ioc.html**，对照 B 和 C。在 C 的「**同刻实验**」中切换「明细先入账」和「终态先发布」。排队时长缩短为 2 ms 后，两个回调都在第 4 毫秒执行，立即决策的客户端会从拟补 6 手变为拟补 10 手。[MarketReplay](https://github.com/ceeeeb-hao/MarketReplay) 会用 FerrumBook 的成交记录检查客户端拟补的数量。两份报告都支持中英文离线交互，演示不会实际下单。
 
 ## 快速开始
 

@@ -20,11 +20,12 @@ now show **12 lots**. Only one still puts #40 first.
 
 [![Inputs 3–6. Reducing #40 changes the queue under B. Retrying changes nothing. The next lot goes to #40 under A and #30 under B.](docs/queue.gif)](https://github.com/ceeeeb-hao/FerrumBook/raw/refs/heads/main/docs/ferrumbook-demo.zip)
 
-**[Download both interactive demos · ZIP, 22 KiB](https://github.com/ceeeeb-hao/FerrumBook/raw/refs/heads/main/docs/ferrumbook-demo.zip)** · [Still image](docs/review.png) · [Six orders and updates](docs/priority.csv)
+**[Download both interactive demos · ZIP, 22 KiB](https://github.com/ceeeeb-hao/FerrumBook/raw/refs/heads/main/docs/ferrumbook-demo.zip)** · [Still image](docs/review.png) · [Six inputs](docs/priority.csv)
 
 Unzip and open **queue.html**. Select **#30** at input **4** to see how it moves
-without sending a command. Step through the retry to input **6**. A keeps
-#40's priority and fills **#40**. B sends #40 to the back and fills **#30**.
+without sending a command. Switch back to **All orders** to see the retry
+at **5** and the next buy at **6**. A keeps the original order and fills
+**#40**. B sends #40 to the back and fills **#30**.
 Both finish with **11 lots**. [Work through the rules](docs/priority.md).
 
 ## Four lots filled. Why would a client buy ten more?
@@ -39,9 +40,9 @@ on the cancellation at 4 ms before it has credited the trade?
 | B · Late arrival | 6 ms | 7 ms | **10** | 6 |
 | C · Queued for 5 ms | 1 ms | 7 ms | **10** | 6 |
 
-Open **ioc.html** in the same download. Compare B and C, then set C's queue
-delay to **2 ms** and switch the callback order. The fill now ties with the
-cancellation. [MarketReplay](https://github.com/ceeeeb-hao/MarketReplay)
+Open **ioc.html** in the same download. Select **Case C**. Under **Try a tie**,
+switch between **Fill first** and **Terminal first**. With a 2 ms queue delay,
+both callbacks run at 4 ms. The eager client's plan changes from 6 to 10. [MarketReplay](https://github.com/ceeeeb-hao/MarketReplay)
 checks the client's intended quantity against FerrumBook's fills.
 Both reports work offline in English and Chinese. No orders are sent.
 
