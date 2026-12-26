@@ -49,18 +49,35 @@ def check(root, env):
     # Do not forward arbitrary shell commands from Markdown.
     cargo = ["cargo", "run", "--quiet", "--locked", "--offline"]
     review = [*cargo, "--", "--format", "html", "--out", "review.html"]
+    events = [*cargo, "--example", "order_events", "--", "target/ioc"]
     example = [*cargo, "--example", "priority"]
     recovery = [*cargo, "--example", "recovery", "--"]
     path = "target/after-four.fb"
     save, resume = [*recovery, "save", path], [*recovery, "resume", path]
     commands = [line for lang, body in blocks if lang == "sh" for line in body.splitlines()]
     version = re.search(r'^version = "([^"]+)"', (root / "Cargo.toml").read_text(), re.M)[1]
-    checkout = [f"git clone --branch v{version} --depth 1 https://github.com/ceeeeb-hao/FerrumBook.git",
+    checkout = ["git clone --depth 1 https://github.com/ceeeeb-hao/FerrumBook.git",
                 "cd FerrumBook"]
-    assert commands == checkout + [" ".join(cmd) for cmd in (review, example, save, resume)]
+    assert commands == checkout + [" ".join(cmd) for cmd in (review, events, example, save, resume)]
     run(*review)
     output = root / "review.html"
     html = output.read_text(encoding="utf8")
+    with ZipFile(root / "docs/ferrumbook-demo.zip") as demo:
+        assert demo.namelist() == ["queue.html", "ioc.html", "LICENSE.txt"]
+        assert demo.read("queue.html") == output.read_bytes()
+        assert demo.read("LICENSE.txt") == (root / "LICENSE").read_bytes()
+        assert demo.testzip() is None
+
+    run(*events)
+    cases = root / "target/ioc"
+    assert {p.name for p in cases.iterdir()} == {
+        "A", "B", "C", "duplicate", "lost", "reconnect", "split", "empty", "full",
+    }
+    for name in "ABC":
+        case = json.loads((cases / name / "case.json").read_text(encoding="utf8"))
+        assert case["facts"] == dict(requested="10", cumulative="4", canceled="6", active="0",
+                                     fills=[dict(trade_id="2-0", qty="4")])
+    print("PASS  offline archive, nine IOC scenarios and shared A/B/C facts")
     run(*review, code=2)
     assert output.read_text(encoding="utf8") == html
     report = run(*cargo, "--", "--format", "json").strip()

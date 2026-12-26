@@ -79,6 +79,10 @@ increases must equal fills plus reductions, cancellations and open lots.
   model biases selection toward active orders. Both policy runs receive
   the same commands, including invalid orders, duplicates, retries,
   conflicts and multi-maker sweeps.
+- A separate [mixed IOC test](../tests/verification/generate.rs) converts
+  submissions whose order ID is divisible by three to limit IOC, including
+  retries. For both policies and each seed it also exercises checkpoint
+  restore at inputs 1, 31, 97, 193, 257, 383 and 384.
 
 | Length | 1 | 2 | 3 | 4 | Total per policy |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -93,7 +97,10 @@ recovery or C++ engine is tested here.
 
 Look for the field, policy, input sequence and case or seed in the test
 failure. Copy the CSV header and following numbered rows into `failure.csv`.
-Keep the prefix intact, including repeated command IDs.
+Keep the prefix intact, including repeated command IDs. If it contains
+`ioc`, rerun `cargo test --locked --offline --test verification mixed_ioc_histories_with_restarts -- --nocapture`
+with the reported seed in the corpus. The diagnostic `ioc` rows are outside
+the review CSV format. For prefixes without IOC, run the review directly.
 
 ```sh
 cargo run --offline --locked -- failure.csv --format html --out failure.html

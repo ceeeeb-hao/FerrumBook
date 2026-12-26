@@ -40,18 +40,40 @@ uses `result` to model retransmission of the historical receipt.
 
 ## Check with MarketReplay
 
-Use a checkout with `race replay`, tested with revision
-`60b1455cfb9618bcd5909c97315824a30b973e71`. Set `mr` to the executable
-built from the checkout specified by `src`. The first replay below exposes
-the issue and exits 1. The second exits 0.
+To skip compilation, [download the bilingual reports](https://github.com/ceeeeb-hao/FerrumBook/raw/refs/heads/main/docs/ferrumbook-demo.zip)
+and open `ioc.html`. Select case C and set the queue delay to 2 ms. The
+trade and terminal callbacks tie at 4 ms. Try both orders. The eager client
+plans 6 lots with the fill first and 10 with the terminal first.
+
+To reproduce the comparison, run the following from FerrumBook after
+generating the inputs above. This uses the [MarketReplay build prerequisites](https://github.com/ceeeeb-hao/MarketReplay/blob/0a828f8c75b362465654f09a33a4e0e03e002f60/docs/build.md)
+and a single-configuration CMake generator. For an existing checkout,
+skip the clone and use the same revision in a separate worktree.
 
 ```sh
 src=../MarketReplay
-mr="$src/build/race02/bin/marketreplay"
+git clone https://github.com/ceeeeb-hao/MarketReplay.git "$src"
+git -C "$src" switch --detach 0a828f8c75b362465654f09a33a4e0e03e002f60
+cmake -S "$src" -B "$src/build/release" -DCMAKE_BUILD_TYPE=Release
+cmake --build "$src/build/release" --target marketreplay --parallel 4
+mr="$src/build/release/marketreplay"
+"$mr" race report --case target/ioc/B --compare target/ioc/C --dir target/ioc-review
+```
+
+Open `target/ioc-review/report.html`. The default replay of C below
+deliberately exposes the issue and exits 1. The guarded replay exits 0.
+Run each command separately.
+
+```sh
 "$mr" race replay --case target/ioc/C
 "$mr" race replay --case target/ioc/C --consumer guarded/1
 python3 tests/check_order_events.py --source "$src" --cli "$mr" --out target/ioc-check
+python3 tools/package_demo.py --cli "$mr" --check
 ```
+
+The last command rebuilds both HTML reports in a temporary directory and
+compares their bytes with the [download](ferrumbook-demo.zip). Maintainers
+can omit `--check` to refresh the archive with the pinned renderer.
 
 The [independent driver](../tests/check_order_events.py) generates fresh inputs,
 checks their facts against hand calculations and runs nine cases through

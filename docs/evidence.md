@@ -11,6 +11,7 @@ Start with a [six-row synthetic input](priority.csv). Each check below answers a
 | Can the implementation disagree with the rule? | [Independent list model](../tests/verification/model.rs) · [coverage](verification.md) | Compare each policy separately. Three deliberately broken builds must fail at the intended observation |
 | Is a replay a new effect? | [Session contract](session.md) · [tests](../tests/session.rs) | First receipt retained, zero new effects |
 | Does a restart preserve both queue and receipt? | [Snapshot checks](snapshots.md) · [faults](../tests/check_recovery.py) | Catch creation-order sorting and a missing receipt separately |
+| Can the client overestimate the remainder? | [Nine IOC scenarios, three consumers and offline demo verification](order-events.md) | B and C have identical fills but different delays. The eager client intends four excess lots in both |
 | Can a second engine detect a FIFO fault? | [Linux adapter and reduction](../adapters/marketreplay/README.md) | On the separate injected case, queue differs at 3, trade at 4, depth agrees. No amendment coverage |
 | Which workloads improved? | [47 cases](../bench/results/summary.csv) · [paired runs](../bench/results/runs.csv) · [costs](../bench/results/README.md) | Deep random operations improved on one CPU. Shallow middle cancels regressed. No throughput guarantee |
 
@@ -37,4 +38,4 @@ The [independent reader trial](trial.md) is planned after the initial preview. A
 
 ## Sources and licensing
 
-FerrumBook is [MIT licensed](../LICENSE). The core and CLI use only the Rust standard library. The optional peer uses [serde and serde_json](../adapters/marketreplay/Cargo.toml) with a separate [lockfile](../adapters/marketreplay/Cargo.lock). Inspect the dependency license fields with `cargo metadata --locked --format-version 1 --manifest-path adapters/marketreplay/Cargo.toml`. MarketReplay is built separately. The examples and trial logs are synthetic. Both screenshots show the local HTML report.
+FerrumBook is [MIT licensed](../LICENSE). The core and CLI use only the Rust standard library. The optional peer uses [serde and serde_json](../adapters/marketreplay/Cargo.toml) with a separate [lockfile](../adapters/marketreplay/Cargo.lock). Inspect the dependency license fields with `cargo metadata --locked --format-version 1 --manifest-path adapters/marketreplay/Cargo.toml`. MarketReplay is built separately. The examples and trial logs are synthetic. The static images and animations show the local queue report at inputs 3–6. The [demo package](../tools/package_demo.py) contains the queue review, a MarketReplay rendering of FerrumBook cases B and C, and the shared MIT license.
