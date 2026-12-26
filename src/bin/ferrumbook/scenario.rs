@@ -14,6 +14,7 @@ impl Input {
     pub fn order(self) -> u64 {
         match self.command {
             Command::New { order_id, .. }
+            | Command::Ioc { order_id, .. }
             | Command::Cancel { order_id }
             | Command::AmendRemaining { order_id, .. } => order_id,
         }
@@ -21,6 +22,7 @@ impl Input {
 
     pub fn action(self) -> String {
         match self.command {
+            Command::Ioc { .. } => unreachable!("priority-csv-v1 excludes IOC"),
             Command::New {
                 order_id,
                 side,

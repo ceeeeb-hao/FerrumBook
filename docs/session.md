@@ -30,6 +30,20 @@ assert_eq!(s.status(40).unwrap().filled, 4);
 
 Run this example with `cargo test --doc --locked`.
 
+## Limit immediate-or-cancel
+
+Use `Command::Ioc { order_id, side, price, quantity }` to consume only
+eligible liquidity in price/FIFO order. The unfilled part is cancelled in
+the same command. Every accepted IOC has zero remaining and no priority.
+It ends `Filled` if fully executed, otherwise `Cancelled`, including a
+zero-fill order. A later cancel or positive amendment returns `AlreadyFilled`
+or `AlreadyCancelled`. Zero or negative amendments still fail validation first.
+
+The session reserves the accepted order ID even when nothing trades. Invalid
+orders reserve only the command ID. Changing `Ioc` to `New` on a retry is a
+command conflict. An identical retry returns the first result with zero
+new effects. The low-level `OrderBook::submit_ioc` tracks only active IDs.
+
 ## Which view should I read?
 
 - **History** · `result(command_id)` returns the first decision, including

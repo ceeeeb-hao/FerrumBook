@@ -97,6 +97,7 @@ fn main() {
 | --- | --- |
 | How do orders match? | [OrderBook](src/lib.rs) handles limit orders and full cancels for one instrument in price-time order |
 | What survives a retry? | [Session](docs/session.md) retains first receipts and terminal orders. [Snapshots](src/session/snapshot.rs) preserve queue priority |
+| Can a late fill cause an oversized replacement? | [Replay a 10-lot IOC](docs/order-events.md) with nine synthetic delivery scenarios |
 | How do rules differ? | The [CLI](src/bin/ferrumbook/main.rs) compares up to 512 inputs in text, JSON or offline HTML |
 | What checks the engine? | An [independent list model](tests/verification/model.rs) and an optional [MarketReplay adapter](adapters/marketreplay/README.md) |
 

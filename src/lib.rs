@@ -11,7 +11,7 @@
 mod amend;
 mod session;
 pub use amend::{AmendDecision, AmendPolicy, Amendment, Priority};
-pub use session::snapshot::{SnapshotError, SNAPSHOT_VERSION};
+pub use session::snapshot::{SnapshotError, SESSION_RULE_VERSION, SNAPSHOT_VERSION};
 pub use session::{
     Command, CommandResult, InputError, OrderState, OrderStatus, Outcome, Receipt, Session,
 };
@@ -47,6 +47,13 @@ pub struct Trade {
 pub struct Execution {
     pub trades: Vec<Trade>,
     pub remaining: i64,
+}
+
+/// Terminal result of a limit IOC. No part of the taker can rest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IocExecution {
+    pub trades: Vec<Trade>,
+    pub cancelled: i64,
 }
 
 /// A rejected operation leaves both sides of the book unchanged.
@@ -142,6 +149,41 @@ impl OrderBook {
         limit: i64,
         quantity: i64,
     ) -> Result<Execution, BookError> {
+        let (trades, remaining) = self.cross(id, side, limit, quantity)?;
+        if remaining > 0 {
+            self.levels_mut(side)
+                .entry(limit)
+                .or_default()
+                .push_back(RestingOrder { id, remaining });
+            self.active.insert(id, (side, limit));
+        }
+        Ok(Execution { trades, remaining })
+    }
+
+    /// Match immediately at the limit or better, then cancel any unfilled lots.
+    /// The taker never enters the queue or the active ID index.
+    ///
+    /// # Errors
+    /// Same validation as [`Self::submit`], before any maker is changed.
+    pub fn submit_ioc(
+        &mut self,
+        id: u64,
+        side: Side,
+        limit: i64,
+        quantity: i64,
+    ) -> Result<IocExecution, BookError> {
+        let (trades, cancelled) = self.cross(id, side, limit, quantity)?;
+        Ok(IocExecution { trades, cancelled })
+    }
+
+    // Only the caller decides what happens to the unmatched quantity.
+    fn cross(
+        &mut self,
+        id: u64,
+        side: Side,
+        limit: i64,
+        quantity: i64,
+    ) -> Result<(Vec<Trade>, i64), BookError> {
         validate_limit(limit, quantity)?;
         // Check before crossing. Even a fully marketable duplicate must not trade.
         if self.active.contains_key(&id) {
@@ -184,14 +226,7 @@ impl OrderBook {
             }
         }
 
-        if remaining > 0 {
-            self.levels_mut(side)
-                .entry(limit)
-                .or_default()
-                .push_back(RestingOrder { id, remaining });
-            self.active.insert(id, (side, limit));
-        }
-        Ok(Execution { trades, remaining })
+        Ok((trades, remaining))
     }
 
     /// Remove the entire remainder, preserving the relative order of peers.

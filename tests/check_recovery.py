@@ -45,7 +45,9 @@ def check_files(binary, folder):
 
     # Recompute the checksum so these must pass framing and fail deeper checks.
     edits = [
-        ("FB 1 1", "FB 2 1", "UnsupportedVersion"),
+        ("FB 1 1", "FB 3 1", "UnsupportedVersion"),
+        ("FB 1 1", "FB 2 1", "RuleMismatch"),
+        ("C 1 1 new", "C 1 1 ioc", "InvalidFormat"),
         ("FB 1 1", "FB 1 2", "RuleMismatch"),
         ("7 requeue", "8 requeue", "SessionMismatch"),
         ("7 requeue", "7 keep", "PolicyMismatch"),

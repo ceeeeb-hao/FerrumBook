@@ -57,6 +57,7 @@ pub fn project(
     let order_id = match delivery.command {
         Command::New { order_id, .. } | Command::Cancel { order_id } => order_id,
         Command::AmendRemaining { .. } => return Err("amendments are outside protocol 1".into()),
+        Command::Ioc { .. } => return Err("IOC is outside protocol 1".into()),
     };
     let original = &r.result;
     let outcome = match original.outcome {

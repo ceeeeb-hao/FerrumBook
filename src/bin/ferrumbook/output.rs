@@ -161,6 +161,7 @@ pub fn json(r: &Review, p: &Probe, order: Option<u64>) -> String {
     let position = |seq: Option<u64>| seq.map_or_else(|| "null".into(), |n| n.to_string());
     let frames = list(&r.frames, |f| {
         let fields = match f.input.command {
+            Command::Ioc { .. } => unreachable!("priority-csv-v1 excludes IOC"),
             Command::New {
                 side,
                 price,

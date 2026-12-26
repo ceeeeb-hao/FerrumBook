@@ -46,6 +46,22 @@ fresh no-op decision. Only the original receipt can identify the retry.
   `write_all`. A partial file is possible on I/O failure. There is no WAL,
   power-loss guarantee, delivery acknowledgement or external deduplication.
 
+## Read and write matrix
+
+| History | Automatic `snapshot()` | `snapshot_v1()` | v0.0.1 reader | Current reader |
+| --- | --- | --- | --- | --- |
+| No stored IOC | FB 1 1, identical bytes | Same | Reads | Reads |
+| Any first IOC command, accepted or rejected | FB 2 2 | UnsupportedVersion | Rejects | Reads |
+
+The two numbers are the file format and session rules. Format 2 adds
+`C seq command_id ioc id side price lots`. A single result records fills and
+cancelled lots. The [frozen IOC checkpoint](../tests/fixtures/ioc-v2.fb)
+has no resting rows. The amendment table remains at revision 1.
+The loader rejects unknown or mixed versions, IOC in a v1 file, and
+noncanonical v2 histories without IOC. Loading a v1 checkpoint and processing
+an IOC upgrades the next capture. A conflict never replaces a stored command.
+Dropping the operation during export would change how retries are classified.
+
 ## What is in format 1?
 
 Inspect the [portable input-4 fixture](../tests/fixtures/requeue-v1.fb).
@@ -108,7 +124,7 @@ python3 tests/check_recovery.py
   history, including after the final input.
 - Check a frozen file, every truncation boundary and a single bit flip at
   every byte position. The Python check also recomputes valid checksums
-  for 16 invalid edits. Two temporary Rust builds then deliberately corrupt
+  for 18 invalid edits. Two temporary Rust builds then deliberately corrupt
   the reconstructed state after validation to demonstrate the table above.
   No fault switch is included in the library.
 

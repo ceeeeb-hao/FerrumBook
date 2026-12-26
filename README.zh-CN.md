@@ -97,6 +97,7 @@ fn main() {
 | --- | --- |
 | 单标的限价撮合与整单撤销 | [OrderBook](src/lib.rs) 按价格和时间排序，只跟踪活跃订单 ID |
 | 改剩余量、重试与恢复 | [Session](docs/session.md) 保存首次回执和订单终态，[快照](src/session/snapshot.rs)保留队位 |
+| 晚到的成交明细会让客户端多补单吗？ | 用九组受控场景[回放一笔 10 手 IOC](docs/order-events.md) |
 | 比较两种规则 | [命令行](src/bin/ferrumbook/main.rs) 输出文本、JSON 或离线 HTML，最多 512 条输入 |
 | 核对撮合实现 | [独立参考模型](tests/verification/model.rs)与可选的 [MarketReplay 适配器](adapters/marketreplay/README.md) |
 

@@ -7,8 +7,10 @@ use std::{
     sync::Arc,
 };
 
-/// Independent of the revision of the amendment decision table.
-pub const SNAPSHOT_VERSION: u32 = 1;
+/// Highest supported checkpoint format. Legacy histories still emit format 1.
+pub const SNAPSHOT_VERSION: u32 = 2;
+/// Session semantics including IOC. The amendment table itself is unchanged.
+pub const SESSION_RULE_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SnapshotError {
@@ -28,7 +30,7 @@ impl fmt::Display for SnapshotError {
             Self::InvalidFormat => "invalid or truncated FerrumBook snapshot",
             Self::ChecksumMismatch => "snapshot checksum mismatch",
             Self::UnsupportedVersion => "unsupported snapshot format version",
-            Self::RuleMismatch => "incompatible amendment rule version",
+            Self::RuleMismatch => "incompatible session rule version",
             Self::SessionMismatch => "snapshot belongs to another session",
             Self::PolicyMismatch => "snapshot amendment policy differs",
             Self::InvalidHistory => "invalid first-command history or watermark",
@@ -73,6 +75,12 @@ fn crc32(bytes: &[u8]) -> u32 {
 fn write_command(out: &mut String, seq: u64, id: u64, command: Command) {
     write!(out, "C {seq} {id} ").unwrap();
     match command {
+        Command::Ioc {
+            order_id,
+            side,
+            price,
+            quantity,
+        } => writeln!(out, "ioc {order_id} {} {price} {quantity}", side_code(side)),
         Command::New {
             order_id,
             side,
@@ -136,6 +144,21 @@ fn write_result(out: &mut String, r: &CommandResult) {
 }
 
 impl Session {
+    /// Explicit legacy export. Even rejected first IOC commands need their
+    /// original operation to distinguish an exact retry from a conflict.
+    pub fn snapshot_v1(&self) -> Result<Vec<u8>> {
+        if self.has_ioc() {
+            return Err(UnsupportedVersion);
+        }
+        Ok(self.snapshot())
+    }
+
+    fn has_ioc(&self) -> bool {
+        self.history
+            .values()
+            .any(|(cmd, _)| matches!(cmd, Command::Ioc { .. }))
+    }
+
     /// Capture the state between commands. Persist the returned bytes verbatim.
     pub fn snapshot(&self) -> Vec<u8> {
         let mut out = self.snapshot_body();
@@ -146,10 +169,14 @@ impl Session {
 
     fn snapshot_body(&self) -> String {
         let mut out = String::new();
+        let (format, rules) = if self.has_ioc() {
+            (SNAPSHOT_VERSION, SESSION_RULE_VERSION)
+        } else {
+            (1, 1)
+        };
         writeln!(
             out,
-            "FB {SNAPSHOT_VERSION} {} {} {} {} {} {}",
-            AmendPolicy::VERSION,
+            "FB {format} {rules} {} {} {} {} {}",
             self.session_id,
             policy_code(self.policy),
             self.watermark,
@@ -219,10 +246,13 @@ impl Session {
         if header.next() != Some("FB") {
             return Err(InvalidFormat);
         }
-        if number::<u32>(header.next())? != SNAPSHOT_VERSION {
-            return Err(UnsupportedVersion);
-        }
-        if number::<u32>(header.next())? != AmendPolicy::VERSION {
+        let format = number::<u32>(header.next())?;
+        let rules = match format {
+            1 => 1,
+            SNAPSHOT_VERSION => SESSION_RULE_VERSION,
+            _ => return Err(UnsupportedVersion),
+        };
+        if number::<u32>(header.next())? != rules {
             return Err(RuleMismatch);
         }
         if number::<u64>(header.next())? != session_id {
@@ -246,7 +276,7 @@ impl Session {
         // Only the first use of an ID changes business state. The first input
         // must be present, and every later gap can only be a retry or conflict.
         for _ in 0..count {
-            let (seq, id, cmd) = parse_command(lines.next().ok_or(InvalidHistory)?)?;
+            let (seq, id, cmd) = parse_command(lines.next().ok_or(InvalidHistory)?, format)?;
             if seq <= candidate.watermark
                 || seq > watermark
                 || (candidate.watermark == 0 && seq != 1)
@@ -338,7 +368,7 @@ fn number<T: FromStr>(value: Option<&str>) -> Result<T> {
         .map_err(|_| InvalidFormat)
 }
 
-fn parse_command(line: &str) -> Result<(u64, u64, Command)> {
+fn parse_command(line: &str, format: u32) -> Result<(u64, u64, Command)> {
     let mut fields = line.split(' ');
     if fields.next() != Some("C") {
         return Err(InvalidHistory);
@@ -348,16 +378,32 @@ fn parse_command(line: &str) -> Result<(u64, u64, Command)> {
     let op = fields.next().ok_or(InvalidFormat)?;
     let order_id = number(fields.next())?;
     let cmd = match op {
-        "new" => Command::New {
-            order_id,
-            side: match fields.next() {
+        "new" | "ioc" => {
+            let side = match fields.next() {
                 Some("B") => Side::Buy,
                 Some("S") => Side::Sell,
                 _ => return Err(InvalidFormat),
-            },
-            price: number(fields.next())?,
-            quantity: number(fields.next())?,
-        },
+            };
+            let price = number(fields.next())?;
+            let quantity = number(fields.next())?;
+            if op == "new" {
+                Command::New {
+                    order_id,
+                    side,
+                    price,
+                    quantity,
+                }
+            } else if format == SNAPSHOT_VERSION {
+                Command::Ioc {
+                    order_id,
+                    side,
+                    price,
+                    quantity,
+                }
+            } else {
+                return Err(InvalidFormat);
+            }
+        }
         "cancel" => Command::Cancel { order_id },
         "amend" => Command::AmendRemaining {
             order_id,

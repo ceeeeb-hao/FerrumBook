@@ -104,6 +104,50 @@ fn history(seed: u64) -> Vec<Input> {
 const SEEDS: [u64; 6] = [1, 42, 20261219, 0xfeed_beef, 0x5eed_0011, u64::MAX];
 
 #[test]
+fn mixed_ioc_histories_with_restarts() {
+    // Preserve the original corpus and replace a deterministic subset of
+    // limit submissions, including any retries with the same order ID.
+    for seed in SEEDS {
+        let mut rows = history(seed);
+        for (_, cmd) in &mut rows {
+            if let Command::New {
+                order_id,
+                side,
+                price,
+                quantity,
+            } = *cmd
+            {
+                if order_id % 3 == 0 {
+                    *cmd = Command::Ioc {
+                        order_id,
+                        side,
+                        price,
+                        quantity,
+                    };
+                }
+            }
+        }
+        for policy in POLICIES {
+            let m = super::check::compare_with_checkpoints(
+                &format!("ioc seed={seed}"),
+                policy,
+                &rows,
+                &[1, 31, 97, 193, 257, 383, 384],
+            );
+            let iocs: Vec<_> = m
+                .history
+                .values()
+                .filter(|(cmd, r)| {
+                    matches!(cmd, Command::Ioc { .. }) && r.outcome == Outcome::Accepted
+                })
+                .collect();
+            assert!(iocs.iter().any(|(_, r)| !r.fills.is_empty()));
+            assert!(iocs.iter().any(|(_, r)| r.cancelled > 0));
+        }
+    }
+}
+
+#[test]
 fn checkpointed_histories_against_continuous_model() {
     for seed in SEEDS {
         let rows = history(seed);

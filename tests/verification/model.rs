@@ -112,7 +112,13 @@ impl Model {
                 side,
                 price,
                 quantity,
-            } => self.submit(stamp, order_id, side, price, quantity),
+            } => self.submit(stamp, order_id, side, price, quantity, false),
+            Command::Ioc {
+                order_id,
+                side,
+                price,
+                quantity,
+            } => self.submit(stamp, order_id, side, price, quantity, true),
             Command::Cancel { order_id } => self.change(stamp, order_id, None),
             Command::AmendRemaining {
                 order_id,
@@ -123,7 +129,15 @@ impl Model {
         answer
     }
 
-    fn submit(&mut self, stamp: Priority, id: u64, side: Side, price: i64, lots: i64) -> Decision {
+    fn submit(
+        &mut self,
+        stamp: Priority,
+        id: u64,
+        side: Side,
+        price: i64,
+        lots: i64,
+        ioc: bool,
+    ) -> Decision {
         if lots < 1 || price < 1 {
             return Decision::new(stamp.seq, Outcome::InvalidOrder);
         }
@@ -174,7 +188,11 @@ impl Model {
                 self.live.retain(|&x| x != maker)
             }
         }
-        if incoming.left > 0 {
+        if ioc {
+            incoming.cancelled = incoming.left;
+            answer.cancelled = incoming.left;
+            incoming.left = 0;
+        } else if incoming.left > 0 {
             self.live.push(id);
             incoming.priority = Some(stamp);
         }

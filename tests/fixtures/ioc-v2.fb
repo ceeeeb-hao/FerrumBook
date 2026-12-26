@@ -1,0 +1,9 @@
+FB 2 2 0 keep 2 0 2
+C 1 11 new 40 S 100 4
+C 2 12 ioc 20 B 100 10
+R 1 accepted 4 0 0
+R 2 accepted 0 6 1
+T 40 20 100 4
+O 20 B 100 10 2 0 0 0 0 4 6 0
+O 40 S 100 4 1 1 11 0 0 4 0 0
+CRC c7b4b132

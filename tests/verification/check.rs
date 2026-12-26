@@ -4,7 +4,7 @@ use std::{collections::BTreeSet, fmt};
 
 pub type Input = (u64, Command);
 
-// Format only on failure. The prefix can be saved directly as review CSV.
+// Format only on failure. IOC prefixes extend the review CSV vocabulary.
 struct Prefix<'a> {
     policy: AmendPolicy,
     rows: &'a [Input],
@@ -21,7 +21,13 @@ impl fmt::Display for Prefix<'_> {
         for (i, (id, cmd)) in self.rows.iter().enumerate() {
             write!(f, "{},{id},", i + 1)?;
             match cmd {
-                Command::New {
+                Command::Ioc {
+                    order_id,
+                    side,
+                    price,
+                    quantity,
+                }
+                | Command::New {
                     order_id,
                     side,
                     price,
@@ -31,7 +37,12 @@ impl fmt::Display for Prefix<'_> {
                         Side::Buy => "buy",
                         Side::Sell => "sell",
                     };
-                    writeln!(f, "new,{order_id},{name},{price},{quantity},")?;
+                    let op = if matches!(cmd, Command::Ioc { .. }) {
+                        "ioc"
+                    } else {
+                        "new"
+                    };
+                    writeln!(f, "{op},{order_id},{name},{price},{quantity},")?;
                 }
                 Command::Cancel { order_id } => writeln!(f, "cancel,{order_id},,,,")?,
                 Command::AmendRemaining {
@@ -227,7 +238,10 @@ pub fn compare_with_checkpoints(
             volume += i128::from(t.quantity);
         }
         let order_id = match cmd {
-            Command::New {
+            Command::Ioc {
+                order_id, price, ..
+            }
+            | Command::New {
                 order_id, price, ..
             } => {
                 prices.insert(price);

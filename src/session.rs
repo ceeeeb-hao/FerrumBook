@@ -12,6 +12,13 @@ pub enum Command {
         price: i64,
         quantity: i64,
     },
+    /// Limit immediate-or-cancel. Even an unfilled accepted order is terminal.
+    Ioc {
+        order_id: u64,
+        side: Side,
+        price: i64,
+        quantity: i64,
+    },
     Cancel {
         order_id: u64,
     },
@@ -39,7 +46,7 @@ pub struct OrderStatus {
     /// Original submitted quantity, unchanged by amendments.
     pub quantity: i64,
     pub created_seq: u64,
-    /// None if the order filled immediately and never rested.
+    /// None if the order never rested, including every limit IOC.
     pub priority: Option<Priority>,
     pub increased: i128,
     pub reduced: i128,
@@ -294,7 +301,13 @@ impl Session {
                 order_id,
                 remaining,
             } => self.amend(seq, command_id, order_id, remaining),
-            Command::New {
+            Command::Ioc {
+                order_id,
+                side,
+                price,
+                quantity,
+            }
+            | Command::New {
                 order_id,
                 side,
                 price,
@@ -308,11 +321,20 @@ impl Session {
                 if self.orders.contains_key(&order_id) {
                     return CommandResult::empty(seq, Outcome::DuplicateOrder);
                 }
-                let execution = self
-                    .book
-                    .submit(order_id, side, price, quantity)
-                    .expect("validated order with a fresh ID");
-                for trade in &execution.trades {
+                let (trades, remaining, cancelled) = if matches!(command, Command::Ioc { .. }) {
+                    let r = self
+                        .book
+                        .submit_ioc(order_id, side, price, quantity)
+                        .expect("validated order with a fresh ID");
+                    (r.trades, 0, r.cancelled)
+                } else {
+                    let r = self
+                        .book
+                        .submit(order_id, side, price, quantity)
+                        .expect("validated order with a fresh ID");
+                    (r.trades, r.remaining, 0)
+                };
+                for trade in &trades {
                     let maker = self
                         .orders
                         .get_mut(&trade.maker)
@@ -328,16 +350,17 @@ impl Session {
                         price,
                         quantity,
                         created_seq: seq,
-                        priority: (execution.remaining > 0).then_some(Priority { seq, command_id }),
+                        priority: (remaining > 0).then_some(Priority { seq, command_id }),
                         increased: 0,
                         reduced: 0,
-                        filled: i128::from(quantity - execution.remaining),
-                        cancelled: 0,
+                        filled: i128::from(quantity - remaining - cancelled),
+                        cancelled,
                     },
                 );
                 CommandResult {
-                    trades: execution.trades,
-                    remaining: execution.remaining,
+                    trades,
+                    remaining,
+                    cancelled,
                     ..CommandResult::empty(seq, Outcome::Accepted)
                 }
             }
